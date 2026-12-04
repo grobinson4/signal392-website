@@ -1,0 +1,105 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#101815">
+  <meta name="description" content="A free, interactive Signal392 lab for migration reconciliation, business-rule assurance, and evidence-backed release decisions.">
+  <title>Migration Assurance Lab | Signal392</title>
+  <link rel="stylesheet" href="./lab.css">
+  <script type="module" src="./lab.mjs"></script>
+</head>
+<body>
+  <a class="skip" href="#main">Skip to content</a>
+  <header class="topbar">
+    <div class="wrap header-inner">
+      <a class="brand" href="../" aria-label="Signal392 home">
+        <span class="brand-mark" aria-hidden="true"><i></i><i></i><i></i></span>
+        Signal<span>392</span>
+      </a>
+      <nav aria-label="Lab navigation">
+        <a href="#scenarios">Scenarios</a>
+        <a href="#method">How it works</a>
+      </nav>
+      <a class="header-action" href="../#contact">Discuss your project</a>
+    </div>
+  </header>
+  <main id="main">
+    <section class="hero" aria-labelledby="hero-title">
+      <div class="wrap hero-inner">
+        <div class="hero-copy">
+          <p class="section-label"><span class="label-mark" aria-hidden="true"></span> Migration Assurance Lab</p>
+          <h1 id="hero-title">Prove the migration.<br><em>Then cut over.</em></h1>
+          <p class="hero-summary">Run a simulated cutover. Catch silent data failures, resolve exceptions against approved business rules, and leave with evidence someone else can verify.</p>
+          <div class="hero-actions">
+            <a class="button primary" href="#scenarios">Start the lab</a>
+            <a class="underlink" href="#method">See the workflow</a>
+          </div>
+          <p class="hero-note">Free to try. Synthetic data. No sign-in.</p>
+        </div>
+        <figure class="flow" aria-labelledby="flow-caption">
+          <div class="flow-header"><span>Cutover rehearsal</span><span class="flow-status">SIMULATION</span></div>
+          <div class="flow-body">
+            <div class="systems">
+              <div class="system legacy"><span class="system-symbol" aria-hidden="true"></span><div><span>Legacy source</span><strong>SQL Server + SSIS</strong></div></div>
+              <div class="system target"><span class="system-symbol" aria-hidden="true"></span><div><span>Modern target</span><strong>PostgreSQL + .NET</strong></div></div>
+            </div>
+            <div class="wires" aria-hidden="true"></div>
+            <div class="rule"><span class="rule-icon" aria-hidden="true">✓</span><div><strong>Independent validation</strong><span>Versioned rules and approved snapshots</span></div></div>
+            <div class="trace" aria-hidden="true"></div>
+            <div class="outcomes"><span class="sample-stop"><i></i> NO-GO</span><span aria-hidden="true" class="outcome-line"></span><span class="sample-go"><i></i> GO</span></div>
+          </div>
+          <figcaption id="flow-caption">Find the failure. Verify the recovery.</figcaption>
+        </figure>
+      </div>
+    </section>
+    <div class="wrap content">
+      <section class="scenario-section" id="scenarios" aria-labelledby="scenarios-heading">
+        <div class="section-heading">
+          <div><h2 id="scenarios-heading">Choose a scenario</h2><p>Work through a realistic failure in a guided story, or switch to the console for a faster run.</p></div>
+          <div class="mode" role="group" aria-label="Lab mode">
+            <button type="button" data-mode="story" aria-pressed="true">Story mode</button>
+            <button type="button" data-mode="console" aria-pressed="false">Console</button>
+          </div>
+        </div>
+        <div id="scenario-list" class="scenario-list" role="group" aria-label="Scenarios"></div>
+      </section>
+      <section class="workspace" id="workspace" aria-labelledby="scenario-title">
+        <header class="workspace-header">
+          <div><p class="section-label" id="scenario-format"></p><h2 id="scenario-title"></h2></div>
+          <button type="button" class="text-button" id="reset">Restart scenario</button>
+        </header>
+        <ol id="stages" class="stages" aria-label="Scenario progress"></ol>
+        <div id="story-panel"></div>
+        <div id="live" class="sr-only" role="status"></div>
+      </section>
+      <section class="method" id="method" aria-labelledby="method-heading">
+        <div class="section-heading">
+          <div><h2 id="method-heading">How the evidence holds up</h2><p>Carry the same evaluation into a cutover rehearsal, release gate, or recurring control check.</p></div>
+        </div>
+        <div class="method-grid">
+          <article><h3>Anchor to approved rules</h3><p>Compare legacy and target behavior with an independent rule and approved fixtures. A defect can exist in both systems.</p></article>
+          <article><h3>Review each exception</h3><p>Inspect the values and lineage, approve a bounded correction, then rerun the checks against the changed snapshot.</p></article>
+          <article><h3>Keep reproducible proof</h3><p>Export inputs, versioned checks, before-and-after results, a recovery checkpoint and the simulated decision log.</p></article>
+        </div>
+        <details class="architecture">
+          <summary>Architecture and production boundaries</summary>
+          <dl>
+            <dt>Input adapters</dt><dd>Production candidates include SQL Server and PostgreSQL snapshots, SSIS and Azure Data Factory logs, Fabric extracts, .NET API fixtures and approved exports. The lab uses bundled records.</dd>
+            <dt>Execution and sourcing</dt><dd>Choose an existing validator, a deterministic runner or a specialist based on capability, permissions, cost and acceptance evidence. Record the decision with the run.</dd>
+            <dt>Independent evaluation</dt><dd>Version the expected behavior and repeat the comparison on the exact revision. AI can help investigate when authorized. A reviewer owns corrections and acceptance.</dd>
+            <dt>Evidence and release</dt><dd>Keep scoped input manifests, hashes, reviewed exceptions and replay results. The lab demonstrates a simulated gate and supports review of the original synthetic snapshot.</dd>
+            <dt>Specialist boundaries</dt><dd>Customs scenarios assemble evidence for specialist review. Accessibility scenarios model review evidence. Procurement scenarios use fictional solicitations.</dd>
+          </dl>
+        </details>
+        <div class="contact">
+          <div><h3>Have a migration or release coming up?</h3><p>Start with one workflow, approved snapshots and a measurable acceptance decision.</p></div>
+          <a class="button primary" href="../#contact">Discuss an assessment</a>
+        </div>
+      </section>
+    </div>
+  </main>
+  <footer class="footer"><div class="wrap"><a href="../">Signal392 Technologies LLC</a><span>Enterprise integration and technical assurance</span></div></footer>
+  <noscript><p class="noscript">Enable JavaScript to run the assurance scenarios.</p></noscript>
+</body>
+</html>
