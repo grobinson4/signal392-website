@@ -1,5 +1,3 @@
-# The Next Move
-Static discovery experience. Serve repository root with a local HTTP server and visit /discovery/. Run node --test tests/discovery.test.mjs. Test all eight personas, back navigation, changing initial answers, no-problem paths, mobile widths, keyboard focus and JSON export.
-No network submission, tracking, local persistence or automatic email. Visitors can voluntarily download and manually share their report. Do not collect sensitive or controlled information.
-## Next phase
-Provision a private Azure Function and storage with managed identity, server-side schema validation, rate limiting, explicit research consent, separate optional contact consent, retention/deletion policy, monitoring and restricted access. Do not expose credentials in static assets. Only enable submission UI after end-to-end verification. Analyze self-reported responses as hypotheses, not validated demand. Version question definitions and preserve provenance; use human review before changing messaging.
+ # Signal392 Decision Studio
+
+The public /discovery/ route hosts five objective-first planning workspaces. Legacy quiz modules remain but are not loaded. Run node --test tests/*.test.mjs and serve the repository root over HTTP. Verify all workspaces, numeric validation, regenerated briefs, keyboard focus, mobile layout, print preview and JSON export. Inputs remain in memory; no automatic transmission or storage. Voluntary manual sharing is available. Validate with target professionals before provisioning consent-based collection. Planning outputs are not audited assessments or official acquisition advice.
