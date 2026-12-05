@@ -6,7 +6,7 @@
   <meta name="theme-color" content="#101815">
   <meta name="description" content="A free, interactive Signal392 lab for migration reconciliation, business-rule assurance, and evidence-backed release decisions.">
   <title>Migration Assurance Lab | Signal392</title>
-  <link rel="stylesheet" href="./lab.css">
+  <link rel="stylesheet" href="./lab.css?v=3c8125a9">
   <script type="module" src="./lab.mjs"></script>
 </head>
 <body>
@@ -89,19 +89,25 @@
             <p>From approved inputs to a reviewable release decision, with independent evaluation.</p>
           </div>
           <figure class="architecture-map" aria-labelledby="architecture-caption">
-            <div class="architecture-zone"><span>01 / Input boundary</span><strong>Approved sources</strong><p>Database snapshots · ETL logs · API fixtures · exports</p></div>
-            <div class="architecture-connector" aria-hidden="true">↓</div>
-            <div class="architecture-zone architecture-core">
-              <span>02 / Controlled execution</span>
-              <ol class="architecture-flow">
-                <li><small>01</small><strong>Input adapters</strong><p>Normalize records and capture manifests.</p></li>
-                <li><small>02</small><strong>Execution &amp; sourcing</strong><p>Select an authorized validator or runner.</p></li>
-                <li><small>03</small><strong>Independent evaluation</strong><p>Compare against versioned rules and fixtures.</p></li>
-              </ol>
-              <div class="architecture-review"><strong>Reviewer approval</strong><span>Review exceptions → approve bounded corrections → rerun checks</span></div>
-            </div>
-            <div class="architecture-connector" aria-hidden="true">↓</div>
-            <div class="architecture-zone architecture-output"><span>03 / Evidence &amp; release boundary</span><strong>Reviewable decision</strong><p>Hashes · replay results · reviewed exceptions · recovery checkpoint</p><div class="architecture-outcomes"><span>Accept when criteria pass</span><span>Hold / escalate otherwise</span></div></div>
+            <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 760 670" width="760" height="670" style="display:block;width:100%;height:auto;max-width:960px;margin:16px auto" role="img" aria-labelledby="arch-svg-title arch-svg-desc">
+<title id="arch-svg-title">Assurance architecture and release boundaries</title><desc id="arch-svg-desc">Approved sources flow into input adapters, authorized execution and independent evaluation. A reviewer approves corrections and checks are repeated. Evidence supports an accept or hold decision. Production integration is proposed; the lab uses synthetic records.</desc>
+<defs><marker id="arch-arrow" markerWidth="8" markerHeight="8" refX="7" refY="4" orient="auto"><path d="M0 0L8 4L0 8Z" fill="#c4f375"/></marker><pattern id="arch-grid" width="24" height="24" patternUnits="userSpaceOnUse"><path d="M24 0H0V24" fill="none" stroke="#26382e" stroke-width="0.6"/></pattern></defs>
+<rect width="760" height="670" rx="16" fill="#101813"/><rect width="760" height="670" rx="16" fill="url(#arch-grid)"/>
+<g font-family="system-ui, sans-serif" text-anchor="middle" fill="#f1f6f0">
+<rect x="130" y="20" width="500" height="100" rx="12" fill="#1b2a21" stroke="#72916c"/>
+<text x="380" y="44" font-size="13" fill="#c4f375" letter-spacing="2">01 / INPUT BOUNDARY</text><text x="380" y="73" font-size="23" font-weight="700">Approved sources</text><text x="380" y="98" font-size="15" fill="#a9bbaf">Database snapshots · ETL logs · API fixtures · Exports</text>
+<path d="M380 120V153" stroke="#c4f375" stroke-width="2" marker-end="url(#arch-arrow)"/>
+<rect x="20" y="160" width="720" height="260" rx="14" fill="#141e19" stroke="#72916c" stroke-dasharray="7 5"/>
+<text x="380" y="187" font-size="14" fill="#c4f375" letter-spacing="2">02 / CONTROLLED EXECUTION</text>
+<rect x="40" y="205" width="200" height="108" rx="9" fill="#203229" stroke="#4a6050"/><text x="140" y="228" font-size="12" fill="#c4f375">01</text><text x="140" y="253" font-size="15" font-weight="700">Input adapters</text><text x="140" y="277" font-size="14" fill="#a9bbaf">Normalize records</text><text x="140" y="295" font-size="14" fill="#a9bbaf">Capture manifests</text><rect x="280" y="205" width="200" height="108" rx="9" fill="#203229" stroke="#4a6050"/><text x="380" y="228" font-size="12" fill="#c4f375">02</text><text x="380" y="253" font-size="15" font-weight="700">Execution &amp; sourcing</text><text x="380" y="277" font-size="14" fill="#a9bbaf">Authorized validator</text><text x="380" y="295" font-size="14" fill="#a9bbaf">or deterministic runner</text><rect x="520" y="205" width="200" height="108" rx="9" fill="#203229" stroke="#4a6050"/><text x="620" y="228" font-size="12" fill="#c4f375">03</text><text x="620" y="253" font-size="15" font-weight="700">Independent evaluation</text><text x="620" y="277" font-size="14" fill="#a9bbaf">Versioned rules</text><text x="620" y="295" font-size="14" fill="#a9bbaf">and approved fixtures</text>
+<path d="M240 259H273M480 259H513M620 313V337" stroke="#c4f375" stroke-width="2" fill="none" marker-end="url(#arch-arrow)"/>
+<rect x="100" y="344" width="560" height="58" rx="8" fill="#30291b" stroke="#92784c"/><text x="380" y="367" font-size="17" font-weight="700" fill="#f7d18b">Reviewer approval</text><text x="380" y="388" font-size="14" fill="#f7d18b">Review exceptions → approve corrections → rerun checks</text>
+<path d="M100 373H34V259H40" fill="none" stroke="#f7d18b" stroke-width="1.5" stroke-dasharray="4 4"/>
+<path d="M380 420V450" stroke="#c4f375" stroke-width="2" marker-end="url(#arch-arrow)"/>
+<rect x="80" y="457" width="600" height="116" rx="12" fill="#1b2a21" stroke="#72916c"/><text x="380" y="481" font-size="13" fill="#c4f375" letter-spacing="2">03 / EVIDENCE &amp; RELEASE BOUNDARY</text><text x="380" y="510" font-size="22" font-weight="700">Reviewable decision</text><text x="380" y="535" font-size="15" fill="#a9bbaf">Hashes · Replay results · Exceptions · Recovery checkpoint</text>
+<path d="M380 573V587H210V600M380 587H550V600" fill="none" stroke="#c4f375" stroke-width="2"/>
+<rect x="80" y="600" width="260" height="48" rx="8" fill="#203229" stroke="#72916c"/><text x="210" y="630" font-size="16" fill="#c4f375" font-weight="600">Accept when criteria pass</text><rect x="420" y="600" width="260" height="48" rx="8" fill="#30291b" stroke="#92784c"/><text x="550" y="630" font-size="16" fill="#f7d18b" font-weight="600">Hold / escalate otherwise</text>
+</g></svg>
             <div class="architecture-context">
               <div><strong>Interactive lab · implemented</strong><p>Bundled synthetic records, simulated gate and downloadable evidence. No live production connections.</p></div>
               <div><strong>Production integration · proposed</strong><p>Approved adapters, scoped execution, independent acceptance and specialist review where required.</p></div>
