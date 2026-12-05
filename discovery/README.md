@@ -1,0 +1,5 @@
+# The Next Move
+Static discovery experience. Serve repository root with a local HTTP server and visit /discovery/. Run node --test tests/discovery.test.mjs. Test all eight personas, back navigation, changing initial answers, no-problem paths, mobile widths, keyboard focus and JSON export.
+No network submission, tracking, local persistence or automatic email. Visitors can voluntarily download and manually share their report. Do not collect sensitive or controlled information.
+## Next phase
+Provision a private Azure Function and storage with managed identity, server-side schema validation, rate limiting, explicit research consent, separate optional contact consent, retention/deletion policy, monitoring and restricted access. Do not expose credentials in static assets. Only enable submission UI after end-to-end verification. Analyze self-reported responses as hypotheses, not validated demand. Version question definitions and preserve provenance; use human review before changing messaging.
