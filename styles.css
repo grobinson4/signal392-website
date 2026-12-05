@@ -90,7 +90,7 @@ h1 span { color: var(--green); }
 #services { border-top: 1px solid var(--rule); }
 .section-heading h2, .contact-inner h2 { margin-top: 10px; font-size: clamp(2.25rem, 4.3vw, 3.65rem); line-height: 1.045; letter-spacing: -.065em; font-weight: 725; text-wrap: balance; }
 .section-heading h2 { text-wrap: wrap; }
-.services-grid { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 1px; margin-top: 31px; background: var(--rule); border: 1px solid var(--rule); border-radius: 13px; overflow: hidden; }
+.services-grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 1px; margin-top: 31px; background: var(--rule); border: 1px solid var(--rule); border-radius: 13px; overflow: hidden; }
 .services-grid article { padding: 23px clamp(18px, 2.2vw, 30px) 29px; background: #fcfdf9; }
 .service-icon { display: inline-grid; place-items: center; width: 34px; height: 34px; border-radius: 7px; background: #eaf2e8; color: var(--green-dark); font-weight: 720; font-size: 1.1rem; }
 .code-icon { font: 700 .86rem ui-monospace, monospace; }
@@ -131,6 +131,9 @@ h1 span { color: var(--green); }
 }
 
 @media (max-width: 790px) {
+  .header-inner { flex-wrap: wrap; }
+  nav { order: 3; flex: 0 0 100%; flex-wrap: wrap; justify-content: space-between; gap: 8px 16px; }
+  nav a { display: inline-flex; align-items: center; min-height: 44px; }
   .hero { grid-template-columns: 1fr; gap: 38px; }
   h1 { max-width: 13ch; }
   .flow-panel { max-width: 34rem; }
@@ -142,7 +145,7 @@ h1 span { color: var(--green); }
 @media (max-width: 480px) {
   .shell { width: calc(100% - 36px); }
   .header-inner { min-height: 64px; flex-wrap: wrap; column-gap: 16px; row-gap: 0; padding-top: 7px; }
-  nav { order: 3; flex: 0 0 100%; justify-content: space-between; gap: 13px; border-top: 1px solid var(--rule); }
+  nav { order: 3; flex: 0 0 100%; justify-content: flex-start; gap: 0 13px; border-top: 1px solid var(--rule); }
   nav a { display: inline-flex; align-items: center; min-height: 44px; }
   .hero { padding-block: 44px; }
   h1 { font-size: clamp(2.8rem, 12vw, 3.7rem); }
