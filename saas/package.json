@@ -7,11 +7,16 @@
   },
   "scripts": {
     "start": "node server.mjs",
-    "test": "node --test"
+    "test": "node --test",
+    "build:auth": "esbuild auth-entry.mjs --bundle --format=esm --outfile=../discovery/vendor/msal-browser.mjs"
   },
   "dependencies": {
     "stripe": "^18.0.0",
     "pg": "^8.13.0",
-    "jose": "^6.0.0"
+    "jose": "^6.0.0",
+    "@azure/msal-browser": "^4.0.0"
+  },
+  "devDependencies": {
+    "esbuild": "^0.25.0"
   }
 }
