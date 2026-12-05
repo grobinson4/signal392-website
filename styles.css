@@ -130,10 +130,14 @@ h1 span { color: var(--green); }
   .hero-actions { gap: 6px 16px; }
 }
 
-@media (max-width: 790px) {
-  .header-inner { flex-wrap: wrap; }
-  nav { order: 3; flex: 0 0 100%; flex-wrap: wrap; justify-content: space-between; gap: 8px 16px; }
+/* Allow the expanded navigation to wrap before tablet widths overflow. */
+@media (max-width: 1100px) {
+  .header-inner { flex-wrap: wrap; row-gap: 0; }
+  nav { order: 3; flex: 0 0 100%; min-width: 0; flex-wrap: wrap; justify-content: space-between; gap: 0 16px; }
   nav a { display: inline-flex; align-items: center; min-height: 44px; }
+}
+
+@media (max-width: 790px) {
   .hero { grid-template-columns: 1fr; gap: 38px; }
   h1 { max-width: 13ch; }
   .flow-panel { max-width: 34rem; }
