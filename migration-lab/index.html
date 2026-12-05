@@ -108,11 +108,19 @@
 <path d="M380 573V587H210V600M380 587H550V600" fill="none" stroke="#c4f375" stroke-width="2"/>
 <rect x="80" y="600" width="260" height="48" rx="8" fill="#203229" stroke="#72916c"/><text x="210" y="630" font-size="16" fill="#c4f375" font-weight="600">Accept when criteria pass</text><rect x="420" y="600" width="260" height="48" rx="8" fill="#30291b" stroke="#92784c"/><text x="550" y="630" font-size="16" fill="#f7d18b" font-weight="600">Hold / escalate otherwise</text>
 </g></svg>
-            <div class="architecture-context">
-              <div><strong>Interactive lab · implemented</strong><p>Bundled synthetic records, simulated gate and downloadable evidence. No live production connections.</p></div>
-              <div><strong>Production integration · proposed</strong><p>Approved adapters, scoped execution, independent acceptance and specialist review where required.</p></div>
+            <div class="architecture-context" style="display:flex;flex-wrap:wrap;gap:12px;margin:12px 0 0;padding:16px;border-radius:12px;background:#101813;color:#f1f6f0">
+              <div style="flex:1 1 240px;min-width:0;border:1px solid #304137;border-radius:8px;padding:14px;background:#141e19">
+                <strong style="display:block;color:#ddeecb">Interactive lab</strong>
+                <span style="display:block;color:#c4f375;margin:4px 0">Implemented</span>
+                <p style="margin:0;color:#a9bbaf;font-size:.9rem;line-height:1.5">Bundled synthetic records, simulated release gate and downloadable evidence. No live production connections.</p>
+              </div>
+              <div style="flex:1 1 240px;min-width:0;border:1px solid #304137;border-radius:8px;padding:14px;background:#141e19">
+                <strong style="display:block;color:#ddeecb">Production integration</strong>
+                <span style="display:block;color:#a9bbaf;margin:4px 0">Proposed</span>
+                <p style="margin:0;color:#a9bbaf;font-size:.9rem;line-height:1.5">Approved adapters, scoped execution, independent acceptance and specialist review where required.</p>
+              </div>
             </div>
-            <figcaption id="architecture-caption">Conceptual production flow. The lab simulates the evaluation and release decision; it does not authorize production changes.</figcaption>
+            <figcaption id="architecture-caption" style="display:block;margin-top:10px;padding:0 16px;color:#a9bbaf;font-size:.85rem;line-height:1.5">Conceptual production flow. The lab simulates the evaluation and release decision; it does not authorize production changes.</figcaption>
           </figure>
           <details class="architecture-details">
           <summary>Explore technical implementation details</summary>
