@@ -82,8 +82,34 @@
           <article><h3>Review each exception</h3><p>Inspect the values and lineage, approve a bounded correction, then rerun the checks against the changed snapshot.</p></article>
           <article><h3>Keep reproducible proof</h3><p>Export inputs, versioned checks, before-and-after results, a recovery checkpoint and the simulated decision log.</p></article>
         </div>
-        <details class="architecture">
-          <summary>Architecture and production boundaries</summary>
+        <section class="architecture" aria-labelledby="architecture-heading">
+          <div class="architecture-heading">
+            <p class="section-label">Reference architecture</p>
+            <h3 id="architecture-heading">Architecture and production boundaries</h3>
+            <p>From approved inputs to a reviewable release decision, with independent evaluation.</p>
+          </div>
+          <figure class="architecture-map" aria-labelledby="architecture-caption">
+            <div class="architecture-zone"><span>01 / Input boundary</span><strong>Approved sources</strong><p>Database snapshots · ETL logs · API fixtures · exports</p></div>
+            <div class="architecture-connector" aria-hidden="true">↓</div>
+            <div class="architecture-zone architecture-core">
+              <span>02 / Controlled execution</span>
+              <ol class="architecture-flow">
+                <li><small>01</small><strong>Input adapters</strong><p>Normalize records and capture manifests.</p></li>
+                <li><small>02</small><strong>Execution &amp; sourcing</strong><p>Select an authorized validator or runner.</p></li>
+                <li><small>03</small><strong>Independent evaluation</strong><p>Compare against versioned rules and fixtures.</p></li>
+              </ol>
+              <div class="architecture-review"><strong>Reviewer approval</strong><span>Review exceptions → approve bounded corrections → rerun checks</span></div>
+            </div>
+            <div class="architecture-connector" aria-hidden="true">↓</div>
+            <div class="architecture-zone architecture-output"><span>03 / Evidence &amp; release boundary</span><strong>Reviewable decision</strong><p>Hashes · replay results · reviewed exceptions · recovery checkpoint</p><div class="architecture-outcomes"><span>Accept when criteria pass</span><span>Hold / escalate otherwise</span></div></div>
+            <div class="architecture-context">
+              <div><strong>Interactive lab · implemented</strong><p>Bundled synthetic records, simulated gate and downloadable evidence. No live production connections.</p></div>
+              <div><strong>Production integration · proposed</strong><p>Approved adapters, scoped execution, independent acceptance and specialist review where required.</p></div>
+            </div>
+            <figcaption id="architecture-caption">Conceptual production flow. The lab simulates the evaluation and release decision; it does not authorize production changes.</figcaption>
+          </figure>
+          <details class="architecture-details">
+          <summary>Explore technical implementation details</summary>
           <dl>
             <dt>Input adapters</dt><dd>Production candidates include SQL Server and PostgreSQL snapshots, SSIS and Azure Data Factory logs, Fabric extracts, .NET API fixtures and approved exports. The lab uses bundled records.</dd>
             <dt>Execution and sourcing</dt><dd>Choose an existing validator, a deterministic runner or a specialist based on capability, permissions, cost and acceptance evidence. Record the decision with the run.</dd>
@@ -91,7 +117,8 @@
             <dt>Evidence and release</dt><dd>Keep scoped input manifests, hashes, reviewed exceptions and replay results. The lab demonstrates a simulated gate and supports review of the original synthetic snapshot.</dd>
             <dt>Specialist boundaries</dt><dd>Customs scenarios assemble evidence for specialist review. Accessibility scenarios model review evidence. Procurement scenarios use fictional solicitations.</dd>
           </dl>
-        </details>
+          </details>
+        </section>
         <div class="contact">
           <div><h3>Have a migration or release coming up?</h3><p>Start with one workflow, approved snapshots and a measurable acceptance decision.</p></div>
           <a class="button primary" href="../#contact">Discuss an assessment</a>
