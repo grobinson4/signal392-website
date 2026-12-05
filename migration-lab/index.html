@@ -8,6 +8,18 @@
   <title>Migration Assurance Lab | Signal392</title>
   <link rel="stylesheet" href="./lab.css?v=3c8125a9">
   <script type="module" src="./lab.mjs"></script>
+  <style>
+    .architecture-mobile-flow { display: none; }
+    @media (max-width: 900px) {
+      .architecture-map .architecture-desktop-svg { display: none !important; }
+      .architecture-mobile-flow { display: grid; gap: 8px; min-width: 0; }
+      .architecture-mobile-node { display: grid; gap: 6px; padding: 16px; border: 1px solid #72916c; border-radius: 10px; background: #141e19; color: #f1f6f0; overflow-wrap: anywhere; }
+      .architecture-mobile-node > span { color: #c4f375; font-size: .875rem; font-weight: 600; }
+      .architecture-mobile-node > strong { font-size: 1.125rem; }
+      .architecture-mobile-node > p { color: #a9bbaf; font-size: 1rem; line-height: 1.5; margin: 0; }
+      .architecture-mobile-arrow { text-align: center; color: #c4f375; font-size: 1.5rem; line-height: 1; }
+    }
+  </style>
 </head>
 <body>
   <a class="skip" href="#main">Skip to content</a>
@@ -89,7 +101,7 @@
             <p>From approved inputs to a reviewable release decision, with independent evaluation.</p>
           </div>
           <figure class="architecture-map" aria-labelledby="architecture-caption">
-            <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 760 670" width="760" height="670" style="display:block;width:100%;height:auto;max-width:960px;margin:16px auto" role="img" aria-labelledby="arch-svg-title arch-svg-desc">
+            <svg class="architecture-desktop-svg" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 760 670" width="760" height="670" style="display:block;width:100%;height:auto;max-width:960px;margin:16px auto" role="img" aria-labelledby="arch-svg-title arch-svg-desc">
 <title id="arch-svg-title">Assurance architecture and release boundaries</title><desc id="arch-svg-desc">Approved sources flow into input adapters, authorized execution and independent evaluation. A reviewer approves corrections and checks are repeated. Evidence supports an accept or hold decision. Production integration is proposed; the lab uses synthetic records.</desc>
 <defs><marker id="arch-arrow" markerWidth="8" markerHeight="8" refX="7" refY="4" orient="auto"><path d="M0 0L8 4L0 8Z" fill="#c4f375"/></marker><pattern id="arch-grid" width="24" height="24" patternUnits="userSpaceOnUse"><path d="M24 0H0V24" fill="none" stroke="#26382e" stroke-width="0.6"/></pattern></defs>
 <rect width="760" height="670" rx="16" fill="#101813"/><rect width="760" height="670" rx="16" fill="url(#arch-grid)"/>
@@ -108,6 +120,14 @@
 <path d="M380 573V587H210V600M380 587H550V600" fill="none" stroke="#c4f375" stroke-width="2"/>
 <rect x="80" y="600" width="260" height="48" rx="8" fill="#203229" stroke="#72916c"/><text x="210" y="630" font-size="16" fill="#c4f375" font-weight="600">Accept when criteria pass</text><rect x="420" y="600" width="260" height="48" rx="8" fill="#30291b" stroke="#92784c"/><text x="550" y="630" font-size="16" fill="#f7d18b" font-weight="600">Hold / escalate otherwise</text>
 </g></svg>
+            <div class="architecture-mobile-flow" aria-label="Architecture flow for smaller screens">
+<div class="architecture-mobile-node"><span>01 / Input boundary</span><strong>Approved sources</strong><p>Database snapshots · ETL logs · API fixtures · Exports</p></div>
+<div class="architecture-mobile-arrow" aria-hidden="true">↓</div><div class="architecture-mobile-node"><span>02 / Controlled execution</span><strong>Input adapters</strong><p>Normalize records and capture manifests.</p></div>
+<div class="architecture-mobile-arrow" aria-hidden="true">↓</div><div class="architecture-mobile-node"><span>Controlled execution</span><strong>Execution &amp; sourcing</strong><p>Select an authorized validator or deterministic runner.</p></div>
+<div class="architecture-mobile-arrow" aria-hidden="true">↓</div><div class="architecture-mobile-node"><span>Controlled execution</span><strong>Independent evaluation</strong><p>Compare against versioned rules and approved fixtures.</p></div>
+<div class="architecture-mobile-arrow" aria-hidden="true">↓</div><div class="architecture-mobile-node"><span>Human oversight</span><strong>Reviewer approval</strong><p>Review exceptions, approve bounded corrections and rerun checks.</p></div>
+<div class="architecture-mobile-arrow" aria-hidden="true">↓</div><div class="architecture-mobile-node"><span>03 / Evidence &amp; release boundary</span><strong>Reviewable decision</strong><p>Hashes, replay results, reviewed exceptions and recovery checkpoint. Accept when criteria pass; otherwise hold or escalate.</p></div>
+            </div>
             <div class="architecture-context" style="display:flex;flex-wrap:wrap;gap:12px;margin:12px 0 0;padding:16px;border-radius:12px;background:#101813;color:#f1f6f0">
               <div style="flex:1 1 240px;min-width:0;border:1px solid #304137;border-radius:8px;padding:14px;background:#141e19">
                 <strong style="display:block;color:#ddeecb">Interactive lab</strong>
