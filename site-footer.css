@@ -1,0 +1,63 @@
+.signal-footer {
+  margin: 0;
+  padding: 0;
+  border-top: 1px solid #365249;
+  background: #142c26;
+  color: #e2ede7;
+  text-align: left;
+}
+.signal-footer-shell {
+  box-sizing: border-box;
+  width: min(100% - 2rem, 1180px);
+  margin-inline: auto;
+  padding-block: clamp(2rem, 5vw, 3.5rem) 1.25rem;
+}
+.signal-footer-grid {
+  display: grid;
+  grid-template-columns: minmax(220px, 1.4fr) repeat(2, minmax(150px, 1fr));
+  gap: clamp(1.5rem, 4vw, 3rem);
+}
+.signal-footer .signal-footer-nav {
+  display: grid;
+  align-content: start;
+  justify-content: start;
+  gap: .7rem;
+  margin: 0;
+}
+.signal-footer h2, .signal-footer .signal-footer-brand {
+  margin: 0 0 .25rem;
+  color: #fff;
+  font-size: 1rem;
+  line-height: 1.4;
+  font-weight: 700;
+  letter-spacing: normal;
+}
+.signal-footer p {
+  margin: .55rem 0 0;
+  color: #baced0;
+  font-size: .9rem;
+  line-height: 1.5;
+}
+.signal-footer a {
+  color: #e2ede7;
+  font-size: .9rem;
+  line-height: 1.45;
+  text-decoration: underline;
+  text-underline-offset: .22em;
+}
+.signal-footer a:hover { color: #c5edaf; }
+.signal-footer a:focus-visible { outline: 2px solid #c5edaf; outline-offset: 4px; }
+.signal-footer-end {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  gap: .75rem 1.5rem;
+  margin-top: 2rem;
+  padding-top: 1rem;
+  border-top: 1px solid #365249;
+  color: #baced0;
+  font-size: .82rem;
+}
+@media (max-width: 650px) {
+  .signal-footer-grid { grid-template-columns: minmax(0, 1fr); }
+}
