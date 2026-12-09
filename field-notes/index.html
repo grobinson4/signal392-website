@@ -36,7 +36,7 @@
         <h1 id="publication-title">How critical systems get rebuilt<span>.</span></h1>
         <p class="section-intro">A briefing for people who own complex workflows, aging applications, and high-stakes technology decisions.</p>
         <div class="hero-actions">
-          <a class="button button-primary" href="#subscribe">Get Field Notes</a>
+          <a class="button button-primary" href="https://signal392.kit.com/30da05d1d8">Get Field Notes</a>
           <a class="text-link" href="#what-row-counts-miss">Read the first issue</a>
         </div>
       </div>
@@ -48,6 +48,12 @@
         <h2 id="issue-title">What row counts miss</h2>
         <p class="section-intro">Two snapshots in the Migration Assurance Lab have the same row count. The simulated finance scenario still shows a $489.75 variance. Would you approve that cutover?</p>
         <p>A missing record and a duplicate can cancel each other out in a count. A record can also arrive with its identifier intact and its classification changed. Either problem can affect what the business reports or permits after cutover.</p>
+        <figure class="notes-diagram">
+          <a href="migration-assurance-diagram.svg">
+            <img src="migration-assurance-diagram.svg" width="760" height="670" alt="View the full-size Migration Lab architecture diagram">
+          </a>
+          <figcaption>Approved inputs go through versioned checks and reviewer approval before an accept or hold decision. The Migration Lab uses synthetic records.</figcaption>
+        </figure>
         <h3>Bring three checks to the cutover review</h3>
         <ol class="notes-checklist">
           <li><strong>Reconcile by business key.</strong> Compare records by the identifier the business uses. Surface missing and duplicate keys separately.</li>
@@ -57,19 +63,9 @@
         <p>The lab uses synthetic data. Choose the finance scenario, investigate the variance, rerun the checks, and review the evidence behind your simulated cutover decision.</p>
         <div class="hero-actions">
           <a class="button button-primary" href="../migration-lab/">Try the Migration Lab</a>
-          <a class="text-link" href="#subscribe">Get future Field Notes</a>
         </div>
       </div>
     </article>
-
-    <section class="section shell" id="subscribe" aria-labelledby="subscribe-title">
-      <div class="notes-signup notes-copy">
-        <h2 id="subscribe-title">Get Field Notes by email</h2>
-        <p>Get future issues on modernization, migration assurance, and AI-assisted delivery.</p>
-        <a class="button button-primary" href="https://signal392.kit.com/30da05d1d8">Get Field Notes</a>
-        <p class="notes-signup-help">Sign up on Kit, then confirm your subscription by email.</p>
-      </div>
-    </section>
   </main>
   <footer class="site-footer">
     <div class="shell"><a href="../">Signal392 Technologies</a></div>
