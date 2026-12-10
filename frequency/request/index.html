@@ -1,0 +1,27 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#f6f7f2">
+  <title>Request access | Signal392</title>
+  <link rel="stylesheet" href="../../styles.css">
+  <link rel="stylesheet" href="../frequency.css">
+  <script type="module" src="../app.mjs"></script>
+</head>
+<body data-frequency="request">
+  <a class="skip-link" href="#main">Skip to content</a>
+  <header class="site-header"><div class="shell header-inner">
+    <a class="wordmark" href="../../">Signal392</a>
+    <nav aria-label="Frequency navigation"><a href="../">Frequency</a><a href="../../field-notes/">Field Notes</a><a href="../request/">Request access</a><a href="../login/">Member login</a></nav>
+  </div></header>
+  <main class="shell section frequency" id="main">
+    <p class="eyebrow">Signal392 Frequency</p>
+    <h1>Request access</h1>
+    <p class="section-intro">Tell us about a technology decision you’re working through.</p>
+    <p id="status" role="status" aria-live="polite">Checking availability…</p>
+    <form id="request-form" hidden><label>Name <input name="name" autocomplete="name" required maxlength="120"></label><label>Email <input type="email" name="email" autocomplete="email" required maxlength="254"></label><label>Role <input name="role" autocomplete="organization-title" required maxlength="120"></label><label>What decision are you working through? <textarea name="decision" required maxlength="1500" rows="5" aria-describedby="request-help"></textarea></label><p id="request-help">Keep client names, records, and sensitive information out of your example.</p><label class="trap" aria-hidden="true">Website <input name="website" tabindex="-1" autocomplete="off"></label><button class="button button-primary">Request access</button></form><p><a href="../login/">Already invited? Member login</a></p>
+  </main>
+  <footer class="shell frequency-footer"><a href="../../">Signal392 Technologies LLC</a> · <a href="mailto:gary@signal392.com?subject=Frequency%20access">Contact Frequency</a></footer>
+</body>
+</html>
