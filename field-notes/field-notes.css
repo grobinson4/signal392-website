@@ -11,3 +11,9 @@
 .notes-member .hero-actions { margin-top: 1rem; }
 .site-header [aria-current="page"] { color: var(--green); text-decoration: underline; text-underline-offset: 5px; }
 @media (max-width: 740px) { .notes-preview { grid-template-columns: minmax(0, 1fr); } }
+
+.notes-catalog { display:grid; gap:1.5rem; }
+.notes-catalog-card { max-width:860px; border:1px solid #b8c8bb; border-radius:16px; padding:clamp(1.25rem,4vw,2.5rem); overflow-wrap:anywhere; }
+.notes-catalog-card h3 { font-size:clamp(1.55rem,3.5vw,2.25rem); margin:.5rem 0; }
+.notes-catalog-card > p { line-height:1.7; }
+.notes-catalog-card .hero-actions { margin-top:1.25rem; }
