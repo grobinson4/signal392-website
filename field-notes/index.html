@@ -4,11 +4,11 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="theme-color" content="#f6f7f2">
-  <meta name="description" content="Signal392 Field Notes examines the engineering decisions behind legacy modernization, data migrations and AI-assisted delivery.">
+  <meta name="description" content="Independent research on AI-native companies, autonomous systems, business growth, engineering and profitability.">
   <title>Field Notes | Signal392 Technologies</title>
   <link rel="stylesheet" href="../styles.css">
   <link rel="stylesheet" href="../site-footer.css">
-  <link rel="stylesheet" href="field-notes.css?v=3ab41d6">
+  <link rel="stylesheet" href="field-notes.css?v=research-catalog-1">
 </head>
 <body>
   <a class="skip-link" href="#main">Skip to content</a>
@@ -35,36 +35,22 @@
     <section class="section shell" aria-labelledby="publication-title">
       <div class="section-heading notes-copy">
         <p class="eyebrow">Signal392 Field Notes</p>
-        <h1 id="publication-title">How critical systems get rebuilt<span>.</span></h1>
-        <p class="section-intro">Each issue traces a technical decision to its business consequences and gives members a diagram, a worked example, and a check they can take back to their team.</p>
+        <h1 id="publication-title">Building the next generation of companies<span>.</span></h1>
+        <p class="section-intro">Independent research on AI-native companies, autonomous teams, Business and Software Factories, and the economics of building profitable businesses. Evidence, original analysis, architectures and experiments.</p>
         <div class="hero-actions">
           <a class="button button-primary" href="https://signal392.kit.com/30da05d1d8">Get free Field Notes updates</a>
-          <a class="text-link" href="#what-row-counts-miss">Preview the first issue</a>
+          <a class="text-link" href="#research-library">Explore the research library</a>
         </div>
       </div>
     </section>
 
-    <article class="section shell notes-preview" id="what-row-counts-miss" aria-labelledby="issue-title">
-      <div class="notes-copy notes-member">
-        <p class="eyebrow">Issue 01 · Migration assurance</p>
-        <h2 id="issue-title">What row counts miss</h2>
-        <p class="section-intro">The row counts match. Finance is still off by $489.75. Would you sign off?</p>
-        <p>A missing invoice and a duplicate can cancel each other out in the count. A classification change can quietly send the wrong case into the payment queue. What would you need to see before you let the new system make that decision?</p>
-        <p>The member edition traces the path from an approved business rule to a release decision. It includes a variance chart, a decision workflow, and a reusable evidence packet.</p>
-        <div class="hero-actions">
-          <a class="button button-primary" href="../frequency/request/">Request member access</a>
-          <a class="text-link" href="../migration-lab/">Try the free Migration Lab</a>
-        </div>
-      </div>
-      <figure class="notes-figure">
-        <figcaption>Synthetic cutover scenario</figcaption>
-        <dl>
-          <div><dt>Source and target row counts</dt><dd>Match</dd></div>
-          <div><dt>Finance variance</dt><dd>$489.75</dd></div>
-          <div><dt>Release question</dt><dd>Approve or hold?</dd></div>
-        </dl>
-      </figure>
-    </article>
+    <section class="section shell" id="research-library" aria-labelledby="library-title">
+      <div class="section-heading notes-copy"><p class="eyebrow">Frequency research</p><h2 id="library-title">Research library</h2><p>Explore public previews of research editions, monthly syntheses, and quarterly reports. Approved members can open the complete research in the Frequency hub.</p></div>
+      <p id="catalog-status" role="status" aria-live="polite">Loading research editions…</p>
+      <div id="field-notes-catalog" class="notes-catalog"></div>
+      <noscript><p>Enable JavaScript to load the public research catalog.</p></noscript>
+    </section>
+    <script type="module" src="catalog.mjs?v=1"></script>
   </main>
   <footer class="signal-footer">
     <div class="signal-footer-shell">
