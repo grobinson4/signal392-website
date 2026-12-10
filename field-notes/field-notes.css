@@ -17,3 +17,9 @@
 .notes-catalog-card h3 { font-size:clamp(1.55rem,3.5vw,2.25rem); margin:.5rem 0; }
 .notes-catalog-card > p { line-height:1.7; }
 .notes-catalog-card .hero-actions { margin-top:1.25rem; }
+
+#research-library .field-heading { margin: 0 0 1.5rem; }
+#research-library .field-heading h2 { margin: 0; }
+#catalog-status:empty { display: none; }
+.notes-catalog-card > p + p { margin-top: 0.85rem; }
+.notes-catalog-card > .section-intro { margin-bottom: 1rem; }
