@@ -6,21 +6,23 @@
   <meta name="theme-color" content="#f6f7f2">
   <title>Frequency hub | Signal392</title>
   <link rel="stylesheet" href="../../styles.css">
-  <link rel="stylesheet" href="../frequency.css">
+  <link rel="stylesheet" href="../frequency.css?v=hub-layout-1">
   <script type="module" src="../app.mjs"></script>
 </head>
 <body data-frequency="hub">
   <a class="skip-link" href="#main">Skip to content</a>
   <header class="site-header"><div class="shell header-inner">
-    <a class="wordmark" href="../../">Signal392</a>
+    <a class="wordmark" href="../../">Signal<span class="wordmark-number">392</span></a>
     <nav aria-label="Frequency navigation"><a href="../">Frequency</a><a href="../../field-notes/">Field Notes</a><a href="../request/">Request access</a><a href="../login/">Member login</a></nav>
   </div></header>
   <main class="shell section frequency" id="main">
+    <div class="frequency-hub-header">
     <p class="eyebrow">Signal392 Frequency</p>
     <h1>Frequency hub</h1>
     <p class="section-intro">Full Field Notes, working cases, and roundtables.</p>
+    </div>
     <p id="status" role="status" aria-live="polite">Checking availability…</p>
-    <div id="access-help" hidden><a class="button button-primary" id="hub-login" href="../login/">Member login</a> <a href="../request/">Request access</a></div><button id="sign-out" class="button" hidden>Sign out</button><section id="admin" hidden aria-labelledby="admin-title"><h2 id="admin-title">Membership approvals</h2><div id="applications"></div></section><div id="hub" hidden><section aria-labelledby="start-title"><h2 id="start-title">Start here</h2><p>Read a full issue, work through a case, or check the next roundtable. Share only sanitized examples.</p></section><section aria-labelledby="archive-title"><h2 id="archive-title">Full Field Notes</h2><ul id="issues"></ul><article id="issue" aria-live="polite"></article></section><section aria-labelledby="cases-title"><h2 id="cases-title">Working Cases</h2><ul id="cases"></ul><form id="case-form"><label>Case title <input name="title" maxlength="120" required></label><label>Sanitized case <textarea name="body" maxlength="2000" rows="4" required></textarea></label><button class="button button-primary">Submit for review</button><p id="case-status" role="status"></p></form></section><section aria-labelledby="events-title"><h2 id="events-title">Roundtables</h2><ul id="events"></ul></section></div>
+    <div id="access-help" class="frequency-hub-access" hidden><a class="button button-primary" id="hub-login" href="../login/">Member login</a> <a href="../request/">Request access</a></div><button id="sign-out" class="button" hidden>Sign out</button><section id="admin" hidden aria-labelledby="admin-title"><h2 id="admin-title">Membership approvals</h2><div id="applications"></div></section><div id="hub" hidden><section aria-labelledby="start-title"><h2 id="start-title">Start here</h2><p>Read a full issue, work through a case, or check the next roundtable. Share only sanitized examples.</p></section><section aria-labelledby="archive-title"><h2 id="archive-title">Full Field Notes</h2><ul id="issues"></ul><article id="issue" aria-live="polite"></article></section><section aria-labelledby="cases-title"><h2 id="cases-title">Working Cases</h2><ul id="cases"></ul><form id="case-form"><label>Case title <input name="title" maxlength="120" required></label><label>Sanitized case <textarea name="body" maxlength="2000" rows="4" required></textarea></label><button class="button button-primary">Submit for review</button><p id="case-status" role="status"></p></form></section><section aria-labelledby="events-title"><h2 id="events-title">Roundtables</h2><ul id="events"></ul></section></div>
   </main>
   <footer class="shell frequency-footer"><a href="../../">Signal392 Technologies LLC</a> · <a href="mailto:gary@signal392.com?subject=Frequency%20access">Contact Frequency</a></footer>
 </body>
