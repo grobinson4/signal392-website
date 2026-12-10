@@ -99,10 +99,12 @@ function startLogin(client) {
   status("");
   login.hidden = false;
   bindForm(login, async (data) => {
-    email = String(data.get("email")).trim().toLowerCase();
-    code.hidden = true;
-    checked(await client.auth.signInWithOtp({ email, options: { shouldCreateUser: true } }));
-    status("Check your inbox for the sign-in code. You can request a new code from the email form.");
+    const requestedEmail = String(data.get("email")).trim().toLowerCase();
+    const resend = email === requestedEmail;
+    checked(await client.auth.signInWithOtp({ email: requestedEmail, options: { shouldCreateUser: true } }));
+    email = requestedEmail;
+    login.querySelector("button").textContent = "Resend code";
+    status(resend ? "A new code was requested. Check your inbox or spam folder and use the latest code." : "Check your inbox or spam folder for the sign-in code.");
     code.hidden = false;
     code.elements.code.focus();
   }, () => status("We couldn’t send a code. Check the email address and try again in a minute."));
