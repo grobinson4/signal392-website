@@ -1,0 +1,14 @@
+.frequency { max-width: 760px; }
+.frequency h1 { margin-bottom: .5em; }
+.frequency form { max-width: 38rem; margin-block: 1.5rem; display: grid; gap: 1rem; }
+.frequency [hidden] { display: none !important; }
+.frequency label { display: grid; gap: .35rem; font-weight: 600; }
+.frequency input, .frequency textarea { border: 1px solid var(--muted); border-radius: 6px; padding: .65rem; font: inherit; width: 100%; background: white; color: var(--ink); }
+.frequency button { font: inherit; justify-self: start; cursor: pointer; }
+.frequency button:disabled { opacity: .65; cursor: wait; }
+.frequency section { margin-block: 2rem; }
+.frequency article, .frequency li { line-height: 1.6; overflow-wrap: anywhere; white-space: pre-wrap; }
+.frequency article figure { margin: 1.5rem 0; padding: 1rem; border: 1px solid var(--rule); border-radius: .5rem; background: white; white-space: normal; }
+.frequency article meter { width: 100%; max-width: 28rem; display: block; }
+.frequency .trap { position: absolute; left: -10000px; }
+.frequency-footer { padding-block: 2rem; color: var(--muted); }

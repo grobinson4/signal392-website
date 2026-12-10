@@ -1,0 +1,27 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#f6f7f2">
+  <title>Member login | Signal392</title>
+  <link rel="stylesheet" href="../../styles.css">
+  <link rel="stylesheet" href="../frequency.css">
+  <script type="module" src="../app.mjs"></script>
+</head>
+<body data-frequency="login">
+  <a class="skip-link" href="#main">Skip to content</a>
+  <header class="site-header"><div class="shell header-inner">
+    <a class="wordmark" href="../../">Signal392</a>
+    <nav aria-label="Frequency navigation"><a href="../">Frequency</a><a href="../../field-notes/">Field Notes</a><a href="../request/">Request access</a><a href="../login/">Member login</a></nav>
+  </div></header>
+  <main class="shell section frequency" id="main">
+    <p class="eyebrow">Signal392 Frequency</p>
+    <h1>Member login</h1>
+    <p class="section-intro">Use the email address you applied or were invited with.</p>
+    <p id="status" role="status" aria-live="polite">Checking availability…</p>
+    <form id="login-form" hidden><label>Email <input type="email" name="email" autocomplete="email" required maxlength="254"></label><button class="button button-primary">Email me a sign-in code</button></form><form id="code-form" hidden><label>Sign-in code <input name="code" inputmode="numeric" autocomplete="one-time-code" pattern="[0-9]{6,10}" required></label><button class="button button-primary">Sign in</button></form><p><a href="../request/">Request access</a> · <a href="mailto:gary@signal392.com?subject=Frequency%20access">Get access help</a></p>
+  </main>
+  <footer class="shell frequency-footer"><a href="../../">Signal392 Technologies LLC</a> · <a href="mailto:gary@signal392.com?subject=Frequency%20access">Contact Frequency</a></footer>
+</body>
+</html>
