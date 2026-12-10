@@ -35,7 +35,30 @@ function renderIssue(issue) {
   container.replaceChildren(element("h2", issue.title));
   for (const section of issue.sections) {
     if (section.heading) container.append(element("h3", section.heading));
-    if (section.text) container.append(element("p", section.text));
+    if (typeof section.text === "string") {
+      for (const paragraph of section.text.split(/\n\s*\n/).filter(Boolean)) container.append(element("p", paragraph));
+    }
+    if (Array.isArray(section.diagram)) {
+      const figure = element("figure");
+      if (section.caption) figure.append(element("figcaption",section.caption));
+      const flow = element("ol"); flow.className = "research-flow";
+      for (const stage of section.diagram) if (typeof stage === "string") flow.append(element("li",stage));
+      figure.append(flow); container.append(figure);
+    }
+    if (Array.isArray(section.sources)) {
+      const list = element("ul");
+      for (const source of section.sources) {
+        if (!source || typeof source.url !== "string") continue;
+        try {
+          const url = new URL(source.url);
+          if (!["https:", "http:"].includes(url.protocol)) continue;
+          const item=element("li"), link=element("a",String(source.title||url.href));
+          link.href=url.href; link.target="_blank"; link.rel="noopener noreferrer";
+          item.append(link); if(source.date) item.append(document.createTextNode(" · "+String(source.date))); list.append(item);
+        } catch {}
+      }
+      container.append(list);
+    }
     if (Array.isArray(section.steps)) {
       const list = element("ol");
       for (const step of section.steps) list.append(element("li", step));
@@ -49,7 +72,8 @@ function renderIssue(issue) {
       figure.append(element("figcaption", caption));
       const list = element("ul");
       for (const row of rows) {
-        const label = row.label + ": " + new Intl.NumberFormat("en-US", { style: "currency", currency: "USD" }).format(row.value);
+        const formatted = section.unit === "USD" || !section.unit ? new Intl.NumberFormat("en-US", { style: "currency", currency: "USD" }).format(row.value) : new Intl.NumberFormat("en-US", { maximumFractionDigits: 2 }).format(row.value) + " " + String(section.unit);
+        const label = row.label + ": " + formatted;
         const item = element("li", label);
         const meter = element("meter");
         meter.min = 0;
