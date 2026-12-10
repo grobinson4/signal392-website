@@ -68,3 +68,9 @@ body[data-frequency="hub"] .frequency-footer { max-width: 960px; border-top: 1px
 @media (max-width: 640px) {
   #hub { grid-template-columns: minmax(0, 1fr); }
 }
+
+#issue { max-width: 860px; overflow-wrap: anywhere; }
+#issue p { line-height:1.75; }
+.research-flow { display:grid; gap:1.35rem; list-style:none; padding:0; }
+.research-flow li { position:relative; border:1px solid #a8b9ad; border-radius:10px; padding:1rem; }
+.research-flow li:not(:last-child)::after { content:"↓"; position:absolute; bottom:-1.35rem; left:50%; }
