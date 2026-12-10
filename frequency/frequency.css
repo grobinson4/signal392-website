@@ -23,12 +23,7 @@ body[data-frequency="hub"] .frequency {
   padding-bottom: 1.5rem;
   border-bottom: 1px solid var(--rule);
 }
-.frequency-hub-header h1 {
-  margin: .45rem 0 0;
-  font-size: clamp(2.2rem, 5.5vw, 3.5rem);
-  letter-spacing: -.06em;
-  overflow-wrap: anywhere;
-}
+.frequency-hub-header h1 { overflow-wrap: anywhere; }
 .frequency-hub-header .section-intro { margin-top: .8rem; }
 .frequency-hub-entry { max-width: 35rem; margin-top: 1.25rem; }
 .frequency-hub-entry:has(#status:empty):has(#access-help[hidden]) { display: none; }
