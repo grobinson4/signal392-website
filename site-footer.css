@@ -1,9 +1,9 @@
 .signal-footer {
   margin: 0;
   padding: 0;
-  border-top: 1px solid #365249;
-  background: #142c26;
-  color: #e2ede7;
+  border-top: 1px solid #34495f;
+  background: #101b29;
+  color: #e1eaf3;
   text-align: left;
 }
 .signal-footer-shell {
@@ -34,19 +34,19 @@
 }
 .signal-footer p {
   margin: .55rem 0 0;
-  color: #baced0;
+  color: #b2c2d3;
   font-size: .9rem;
   line-height: 1.5;
 }
 .signal-footer a {
-  color: #e2ede7;
+  color: #e1eaf3;
   font-size: .9rem;
   line-height: 1.45;
   text-decoration: underline;
   text-underline-offset: .22em;
 }
-.signal-footer a:hover { color: #c5edaf; }
-.signal-footer a:focus-visible { outline: 2px solid #c5edaf; outline-offset: 4px; }
+.signal-footer a:hover { color: #bcd8ef; }
+.signal-footer a:focus-visible { outline: 2px solid #bcd8ef; outline-offset: 4px; }
 .signal-footer-end {
   display: flex;
   flex-wrap: wrap;
@@ -54,10 +54,14 @@
   gap: .75rem 1.5rem;
   margin-top: 2rem;
   padding-top: 1rem;
-  border-top: 1px solid #365249;
-  color: #baced0;
+  border-top: 1px solid #34495f;
+  color: #b2c2d3;
   font-size: .82rem;
 }
 @media (max-width: 650px) {
   .signal-footer-grid { grid-template-columns: minmax(0, 1fr); }
 }
+
+.signal-footer .signal-footer-nav { align-items:start; }
+.signal-footer .signal-footer-brand { text-decoration:none; }
+.signal-footer .signal-footer-brand:hover { text-decoration:underline; }
