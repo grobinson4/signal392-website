@@ -12,7 +12,7 @@ create table public.frequency_previews (
  subtitle text not null check (length(trim(subtitle)) between 1 and 500),
  category text not null check (length(trim(category)) between 1 and 100),
  preview text not null check (length(trim(preview)) between 300 and 6000),
- issue_type text not null check (issue_type in ('weekly','monthly','quarterly')),
+ issue_type text not null check (issue_type in ('daily','weekly','monthly','quarterly')),
  published_at timestamptz not null
 );
 alter table public.frequency_previews enable row level security;
@@ -20,7 +20,7 @@ revoke all on public.frequency_previews from public, anon, authenticated;
 grant select on public.frequency_previews to anon, authenticated;
 create policy "Public reads released previews" on public.frequency_previews for select to anon, authenticated using (published_at <= now());
 create table frequency_editorial.publication_receipts (
- run_key text primary key check (run_key ~ '^(weekly|monthly|quarterly)-[0-9]{4}-[0-9]{2}-[0-9]{2}$'),
+ run_key text primary key check (run_key ~ '^(daily|weekly|monthly|quarterly)-[0-9]{4}-[0-9]{2}-[0-9]{2}$'),
  slug text not null unique,
  editorial_score integer not null check (editorial_score between 90 and 100),
  source_urls jsonb not null check (jsonb_typeof(source_urls) = 'array'),
@@ -40,7 +40,7 @@ returns jsonb language plpgsql security definer set search_path = '' as $fn$
 declare released timestamptz := now(); kind text := split_part(p_run_key,'-',1);
 begin
  if p_gate_passed is distinct from true or p_score is null or p_score not between 90 and 100 then raise exception 'Editorial gate failed'; end if;
- if p_run_key is null or p_run_key !~ '^(weekly|monthly|quarterly)-[0-9]{4}-[0-9]{2}-[0-9]{2}$' or p_slug is null or length(p_slug)>100 or p_slug !~ '^[a-z0-9]+(-[a-z0-9]+)*$' then raise exception 'Invalid publication identity'; end if;
+ if p_run_key is null or p_run_key !~ '^(daily|weekly|monthly|quarterly)-[0-9]{4}-[0-9]{2}-[0-9]{2}$' or p_slug is null or length(p_slug)>100 or p_slug !~ '^[a-z0-9]+(-[a-z0-9]+)*$' then raise exception 'Invalid publication identity'; end if;
  if p_sections is null or jsonb_typeof(p_sections) <> 'array' then raise exception 'Invalid article sections'; end if;
  if jsonb_array_length(p_sections)<3 or jsonb_array_length(p_sections)>100 or octet_length(p_sections::text)>500000 or exists(select 1 from jsonb_array_elements(p_sections) x where jsonb_typeof(x)<>'object') then raise exception 'Invalid article sections'; end if;
  if p_sources is null or jsonb_typeof(p_sources)<>'array' then raise exception 'Invalid sources'; end if;
