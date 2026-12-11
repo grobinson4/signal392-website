@@ -34,13 +34,13 @@ on conflict do nothing;
 
 ## Research publishing contract
 
-The daily research automation selects a weekly, monthly or quarterly issue after its editorial gate passes. The existing privileged Supabase connector must explicitly assume `frequency_publisher` for the transaction. This role has no login, private article reads, membership access or direct table writes. The function is in a non-exposed schema, owned by a separate restricted insert-only role. No browser credentials are required.
+The daily research automation publishes a daily Field Note, a weekly Thursday edition, or a monthly or quarterly synthesis after its editorial gate passes. The existing privileged Supabase connector must explicitly assume `frequency_publisher` for the transaction. This role has no login, private article reads, membership access or direct table writes. The function is in a non-exposed schema, owned by a separate restricted insert-only role. No browser credentials are required.
 
 ```sql
 begin;
 set local role frequency_publisher;
 select frequency_editorial.publish_issue(
-  'weekly-YYYY-MM-DD', -- unique calendar run key, use the actual scheduled date
+  'daily-YYYY-MM-DD', -- unique calendar run key, use the actual scheduled date
   'unique-issue-slug', 'Title', 'Subtitle', 'Category',
   'Public preview (180–450 words)',
   '[{"heading":"Abstract","text":"Full private article section"}]'::jsonb,
@@ -49,7 +49,7 @@ select frequency_editorial.publish_issue(
 commit;
 ```
 
-The example is a signature illustration only; replace placeholders, supply at least three substantive sections and real, verified sources. The database enforces structural checks and minimum editorial score, not factual accuracy. One transaction inserts the private edition, public preview and audit receipt, with no overwrite on duplicate slug or run key. Query `frequency_editorial.publication_receipts` under the publisher role to check prior releases. A failed transaction must never be retried as a different slug to bypass deduplication.
+Use `daily-YYYY-MM-DD` for daily notes, `weekly-YYYY-MM-DD` for Thursday editions, and distinct `monthly-YYYY-MM-DD` or `quarterly-YYYY-MM-DD` keys for syntheses. A Thursday edition can serve as that day's Field Note. The example is a signature illustration only; replace placeholders, supply at least three substantive sections and real, verified sources. The database enforces structural checks and minimum editorial score, not factual accuracy. One transaction inserts the private edition, public preview and audit receipt, with no overwrite on duplicate slug or run key. Query `frequency_editorial.publication_receipts` under the publisher role to check prior releases. A failed transaction must never be retried as a different slug to bypass deduplication.
 
 Supported section fields: heading, text (blank-line-delimited paragraphs), steps (array of strings), diagram (array of stage labels), caption, chart (label/value rows), unit (e.g. USD or hours), sources (array of title/url/date objects). Rendered text is escaped and source links allow HTTP(S) only. Publish only independent research; never put private text or credentials in GitHub or previews.
 
