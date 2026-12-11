@@ -6,7 +6,7 @@ function link(text,href,cls){const a=node("a",text,cls);a.href=href;return a;}
 function render(row) {
   const a=node("article",undefined,"notes-catalog-card");
   a.id=row.slug;
-  const kind={weekly:"Field Note",monthly:"Monthly synthesis",quarterly:"Quarterly report"}[row.issue_type]||"Research";
+  const kind={daily:"Field Note",weekly:"Field Note",monthly:"Monthly synthesis",quarterly:"Quarterly report"}[row.issue_type]||"Research";
   const date=new Intl.DateTimeFormat("en-US",{dateStyle:"long",timeZone:"America/New_York"}).format(new Date(row.published_at));
   a.append(node("p",kind+" · "+row.category+" · "+date,"eyebrow"),node("h3",row.title),node("p",row.subtitle,"section-intro"));
   for(const paragraph of row.preview.split(/\n\s*\n/).filter(Boolean)) a.append(node("p",paragraph));
