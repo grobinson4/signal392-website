@@ -161,3 +161,29 @@ h1 span { color: var(--green); }
   html { scroll-behavior: auto; }
   .button { transition: none; }
 }
+
+/* Signal392 brand layer: restrained scientific palette, shared across public pages. */
+:root { --canvas:#f4f7fa; --ink:#152435; --muted:#495a70; --green:#315e85; --green-dark:#203e59; --lime:#bcd8ef; --rule:#d5dee7; --panel:#101b29; }
+a:focus-visible { outline-color:#315e85; }
+.status-dot { background:#315e85; }
+.flow-panel { border-color:#40566d; background-image:linear-gradient(#91b8da12 1px,transparent 1px),linear-gradient(90deg,#91b8da12 1px,transparent 1px); }
+.flow-steps li { background:#1c3045; border-color:#58728b; }
+.flow-steps li:last-child { background:#263e54; border-color:#91b8da; }
+.flow-detail { color:#c4cfdb; }
+.flow-icon { border-color:#64829e; }
+.services-grid article,.deliverables { background:#fff; }
+.service-icon,.work-section { background:#e7eef5; }
+.work-section,.feature-list li { border-color:#cbd8e4; }
+.contact-inner p:not(.eyebrow) { color:#c4cfdb; }
+.button-light { color:#152435; }
+.button-light:hover { background:#e1edf7; }
+.ecosystem-grid { display:grid; grid-template-columns:repeat(3,minmax(0,1fr)); gap:16px; margin-top:32px; }
+.ecosystem-grid article { background:#101b29; color:#f4f7fa; border:1px solid #40566d; border-radius:12px; padding:24px; display:flex; flex-direction:column; align-items:flex-start; gap:12px; }
+.ecosystem-status { color:#bcd8ef; font:600 .72rem/1.5 ui-monospace,monospace; text-transform:uppercase; letter-spacing:.06em; }
+.ecosystem-grid h3 { font-size:1.6rem; letter-spacing:-.035em; }
+.ecosystem-grid p { color:#c4cfdb; line-height:1.6; font-size:.95rem; }
+.ecosystem-grid .text-link { color:#bcd8ef; margin-top:auto; }
+.ecosystem-grid a:focus-visible { outline-color:#bcd8ef; }
+@media(max-width:1200px){.header-inner{flex-wrap:wrap;row-gap:0}.header-inner nav{order:3;flex:0 0 100%;flex-wrap:wrap;gap:0 16px}.header-inner nav a{display:inline-flex;align-items:center;min-height:44px}}
+@media(max-width:790px){.ecosystem-grid{grid-template-columns:repeat(2,minmax(0,1fr))}}
+@media(max-width:480px){.ecosystem-grid{grid-template-columns:1fr}}
