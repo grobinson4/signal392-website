@@ -169,6 +169,9 @@ function rememberPanels() {
 }
 
 function render() {
+  $("#verify-prompt").textContent = "Use Signal392 Verify’s replay_lab_receipt on signal392-" + scenario.id +
+    "-evidence.json. Explain the simulated gate and how many checks failed.";
+  $("#verify-status").textContent = "";
   rememberPanels();
   syncHeader();
   if (run.results) renderResults();
@@ -309,3 +312,12 @@ lab.addEventListener("submit", event => {
 });
 
 render();
+
+$("#copy-verify").addEventListener("click", async () => {
+  try {
+    await navigator.clipboard.writeText($("#verify-prompt").textContent);
+    $("#verify-status").textContent = "Copied";
+  } catch {
+    $("#verify-status").textContent = "Select and copy the prompt above.";
+  }
+});

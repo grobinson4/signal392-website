@@ -6,9 +6,9 @@
   <meta name="theme-color" content="#101b29">
   <meta name="description" content="A free, interactive Signal392 lab for migration reconciliation, business-rule assurance, and evidence-backed release decisions.">
   <title>Migration Assurance Lab | Signal392</title>
-  <link rel="stylesheet" href="./lab.css?v=signal-brand-1">
+  <link rel="stylesheet" href="./lab.css?v=verify-1">
   <link rel="stylesheet" href="../site-footer.css">
-  <script type="module" src="./lab.mjs"></script>
+  <script type="module" src="./lab.mjs?v=verify-1"></script>
   <style>
     .architecture-mobile-flow { display: none; }
     @media (max-width: 900px) {
@@ -86,6 +86,26 @@
         <ol id="stages" class="stages" aria-label="Scenario progress"></ol>
         <div id="story-panel"></div>
         <div id="live" class="sr-only" role="status"></div>
+      </section>
+      <section class="method" id="verify" aria-labelledby="verify-title">
+        <div class="section-heading">
+          <div><p class="section-label">Signal392 Verify · Local MCP</p>
+            <h2 id="verify-title">Replay this run in Claude Code</h2>
+            <p>Check the downloaded evidence against the original rules. The local server reports the result without returning the records.</p></div>
+        </div>
+        <div class="method-grid">
+          <article><h3>1. Set up Verify</h3>
+            <p>Use Node.js 22.14 or newer and choose a dedicated folder for your snapshots.</p>
+            <a href="https://github.com/grobinson4/signal392-website/tree/main/verify">Local setup guide ↗</a></article>
+          <article><h3>2. Save the evidence</h3>
+            <p>Run reconciliation above and download the evidence. Move the file into your Verify folder using its original name.</p>
+            <a href="#workspace">Return to the scenario ↑</a></article>
+          <article><h3>3. Ask Claude Code</h3>
+            <p id="verify-prompt"></p>
+            <button type="button" class="text-button" id="copy-verify">Copy prompt</button>
+            <span id="verify-status" role="status"></span></article>
+        </div>
+        <p>Need repeatable checks across multiple exports? <a href="../#contact">Discuss a Verify Pro pilot</a>.</p>
       </section>
       <section class="method" id="method" aria-labelledby="method-heading">
         <div class="section-heading">

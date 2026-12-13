@@ -1,0 +1,71 @@
+# Signal392 Verify · 0.1.0
+
+A local, read-only MCP server and CLI for snapshot parity and independent replay of the Signal392 Migration Lab. This evaluation release includes the runtime bundle. It requires Node.js 22.14 or later and no npm installation at runtime. Use approved synthetic or de-identified exports.
+
+## Try the bundled server on Windows
+
+Open PowerShell in the extracted repository. Confirm that Node and Claude Code are available. The following commands register the server for the current project only.
+
+```powershell
+node --version
+claude --version
+$server = (Resolve-Path .\verify\plugin\verify.cjs).Path
+$env:SIGNAL392_VERIFY_ROOT = (Resolve-Path .\verify\examples).Path
+node $server compare source.csv target.csv id
+node $server compare source.csv corrected.csv id
+claude mcp add --scope local signal392-verify -e "SIGNAL392_VERIFY_ROOT=$env:SIGNAL392_VERIFY_ROOT" -- node "$server"
+claude mcp get signal392-verify
+```
+
+On macOS or Linux, from the repository root:
+
+```sh
+export SIGNAL392_VERIFY_ROOT="$PWD/verify/examples"
+node "$PWD/verify/plugin/verify.cjs" compare source.csv target.csv id
+node "$PWD/verify/plugin/verify.cjs" compare source.csv corrected.csv id
+claude mcp add --scope local signal392-verify -e "SIGNAL392_VERIFY_ROOT=$SIGNAL392_VERIFY_ROOT" -- node "$PWD/verify/plugin/verify.cjs"
+claude mcp get signal392-verify
+```
+
+Restart Claude Code in that project and check /mcp. Ask:
+
+> Use only Signal392 Verify compare_snapshots. Compare source.csv against target.csv with keys ["id"]. Then compare source.csv against corrected.csv with the same key. Show the counts and explain the difference.
+
+Expect BLOCK with one missing key, one extra key and one changed row, then MATCH. The first CLI invocation deliberately exits 1. Exit 0 means MATCH or simulated GO, 1 means a difference or non-GO gate, 2 means an input or runtime error. Do not permit release on error.
+
+To switch folders or projects, remove the registration with `claude mcp remove signal392-verify -s local` in the original project. Register again from the desired project with absolute paths for the server and a dedicated export folder. Use a directory outside source control for customer data. Keep file and field names non-sensitive.
+
+## Marketplace installation
+
+Choose either direct registration or the plugin to avoid duplicate tools. From the repository root, set SIGNAL392_VERIFY_ROOT in your shell as above, then run:
+
+```sh
+claude plugin marketplace add .
+claude plugin install signal392-verify@signal392
+```
+
+Start Claude Code with SIGNAL392_VERIFY_ROOT set every session. Review the folder trust and tool prompts. Without the variable the plugin refuses file access. After publication on the default branch replace the local marketplace path with grobinson4/signal392-website. To uninstall, run `claude plugin uninstall signal392-verify@signal392` and then `claude plugin marketplace remove signal392`.
+
+## Replay the Migration Lab
+
+Run `python -m http.server 8000 --bind 127.0.0.1` from the repository root. Open http://127.0.0.1:8000/migration-lab/ and select Run reconciliation. Download failing evidence, move the JSON into the configured directory and use the prompt under Replay this run. Or run:
+
+```sh
+node verify/plugin/verify.cjs replay signal392-migration-evidence.json
+```
+
+The initial migration scenario produces NO-GO with five failures. After correcting and rerunning, download a fresh file and use its actual basename. The evaluator reconstructs the event log against bundled fixtures, checks the entire receipt for consistency and reports its SHA-256. Dates and reviewer statements are supplied by the receipt. Replay cannot establish authenticity, origin, authorization or production readiness.
+
+## Input contract
+
+- compare_snapshots takes source and target basenames and 1–8 unique key column names. Both exports must have the same format. Lowercase extensions only. Use alphanumerics followed by letters, numbers, dots, hyphens or underscores. No paths, links or nested directories.
+- Export consistent, immutable snapshots separately. Maximum 2 MiB per file, 50,000 data rows, 128 columns, 250,000 cells. UTF-8 CSV uses comma separators, one header row, a 65,536 parser record limit and exact string values. JSON uses a nonempty array of uniform flat objects with scalar values. Numeric lexemes are significant, including trailing zeros. Null or blank keys, ambiguous headers, nested values and malformed records fail validation.
+- Column order and row order do not matter. Schema match means equal field names only. No type conversions, tolerances, live database reads, schema inference, or business-rule approval. Duplicate counts are excess occurrences. Missing/extra counts use distinct keys. Changed rows count mismatched shared keys and are unavailable if headers differ or duplicates exist.
+- The server never writes to input files. Keep the folder private and immutable during runs. The MCP client can see arguments, aggregate findings and hashes, and may send them to its model provider. Other client tools have independent permissions. Do not assume this server sandboxes the client.
+- replay_lab_receipt takes a receipt basename. verify_suite takes pairs of 1–10 comparison requests and requires online Pro validation. Only the license key is sent in the validation body. The evaluation bundle has no configured offer and blocks Pro before any request.
+
+## Maintenance and release
+
+From verify/ run `npm ci --ignore-scripts`, `npm run build`, `npm test` and `npm audit --omit=dev`. Rebuild after changing the Lab evaluator, scenarios or offer. Review the bundle and third-party notices against a clean build. Validate the marketplace with `claude plugin validate ..` and the plugin with `claude plugin validate ./plugin --profile directory`. Bump both the plugin and server versions on releases and retain matching evaluator versions for old receipts.
+
+See [commercial rollout](MARKETPLACE.md) and [evaluation terms](plugin/LICENSE).

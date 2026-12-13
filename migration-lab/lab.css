@@ -267,3 +267,4 @@ table th { color: var(--lime-muted); }
 .success,.sample-go { color:#a7e5b5; }
 .primary,.skip,.rule-icon { color:#101b29; }
 .primary:hover { background:#e1edf7; }
+#verify-prompt { font: .88rem/1.6 var(--mono); overflow-wrap: anywhere; }
