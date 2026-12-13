@@ -3,7 +3,9 @@ import { StdioServerTransport } from '@modelcontextprotocol/sdk/server/stdio.js'
 import { z } from 'zod';
 import { compare, filename, reader, replay, suite } from './core.mjs';
 import { configured } from './reconcile.mjs';
-import { requirePro } from './license.mjs';
+import { createReadStream, readFileSync } from 'node:fs';
+import { createHash } from 'node:crypto';
+import { requirePro, verifyReceipt } from './license.mjs';
 
 const file = z.string().max(125).regex(filename);
 const pair = z.strictObject({
@@ -44,7 +46,23 @@ async function start() {
   const read = reader(root);
   if (mode) {
     let result;
-    if (mode === 'reconcile' && args.length === 0) result = await configured();
+    if ((mode === 'stamp' && args.length === 1) || (mode === 'check-stamp' && args.length === 2)) {
+      const hash = createHash('sha256');
+      for await (const chunk of createReadStream(args[0])) hash.update(chunk);
+      const digest = hash.digest('hex');
+      if (mode === 'stamp')
+        result = await requirePro(process.env.SIGNAL392_VERIFY_LICENSE, undefined, fetch, digest);
+      else {
+        const receipt = verifyReceipt(JSON.parse(readFileSync(args[1], 'utf8')));
+        if (receipt.reportHash !== digest) throw Error('LICENSE_REJECTED');
+        result = { digest, issued: receipt.issued, test: receipt.test, signatureValid: true };
+      }
+    } else if (mode === 'subscription' && !args.length) {
+      const { status, through, test } = verifyReceipt(
+        await requirePro(process.env.SIGNAL392_VERIFY_LICENSE),
+      );
+      result = { status, through, test };
+    } else if (mode === 'reconcile' && args.length === 0) result = await configured();
     else if (mode === 'compare' && args.length >= 3)
       result = compare(read, pair.parse({ source: args[0], target: args[1], keys: args.slice(2) }));
     else if (mode === 'replay' && args.length === 1)
@@ -54,7 +72,7 @@ async function start() {
     if (result.result === 'BLOCK' || (result.gate && result.gate !== 'GO')) process.exitCode = 1;
     return;
   }
-  const server = new McpServer({ name: 'signal392-verify', version: '0.3.0' });
+  const server = new McpServer({ name: 'signal392-verify', version: '0.4.0' });
   function register(name, description, inputSchema, execute, openWorldHint = false) {
     server.registerTool(
       name,
@@ -101,7 +119,7 @@ async function start() {
   );
   register(
     'verify_suite',
-    'Pro batch of up to ten comparisons. Sends only the configured license key to Lemon Squeezy for online validation.',
+    'Pro batch of up to ten comparisons. Checks subscription access with the configured Verify service before reading files.',
     z.strictObject({ pairs: z.array(pair).min(1).max(10) }),
     (p) => suite(read, p.pairs, () => requirePro(process.env.SIGNAL392_VERIFY_LICENSE)),
     true,

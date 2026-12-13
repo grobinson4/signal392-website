@@ -1,0 +1,457 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="referrer" content="no-referrer">
+<title>Verification runs · Signal392 Verify</title>
+<style>* {
+  box-sizing: border-box;
+}
+body {
+  margin: 0;
+  background: #f3f6fa;
+  color: #122942;
+  font:
+    15px/1.5 'Segoe UI',
+    system-ui,
+    sans-serif;
+}
+.wrap {
+  width: min(1210px, 93%);
+  margin: auto;
+}
+header {
+  background: #0b1c31;
+  color: white;
+}
+header .wrap,
+.heading,
+.top,
+.title,
+.actions,
+nav,
+.brand,
+.notice {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  flex-wrap: wrap;
+}
+header .wrap {
+  min-height: 74px;
+  padding: 12px 0;
+}
+.brand {
+  font-size: 22px;
+  font-weight: 730;
+  letter-spacing: -0.8px;
+  gap: 0;
+}
+.brand span {
+  color: #a2cef4;
+}
+.brand b {
+  font-size: 16px;
+  font-weight: 500;
+  letter-spacing: 0;
+  border-left: 1px solid #516177;
+  padding-left: 17px;
+  margin-left: 17px;
+}
+.brand i {
+  width: 23px;
+  height: 24px;
+  margin-right: 9px;
+  background:
+    linear-gradient(#b1dafb 0 0) left bottom/5px 40%,
+    linear-gradient(#b1dafb 0 0) center bottom/5px 70%,
+    linear-gradient(#b1dafb 0 0) right bottom/5px 100%;
+  background-repeat: no-repeat;
+}
+button,
+select,
+input {
+  font: inherit;
+  font-weight: 600;
+  color: inherit;
+  background: white;
+  padding: 9px 15px;
+  border: 1px solid #c8d3df;
+  border-radius: 7px;
+  font-size: 14px;
+  cursor: pointer;
+}
+button:hover,
+select:hover {
+  border-color: #4477ad;
+  background: #eaf4ff;
+}
+button:disabled {
+  opacity: 0.42;
+  cursor: default;
+}
+button.primary {
+  background: #1756a5;
+  color: #fff;
+  border-color: #1756a5;
+}
+button.primary:hover {
+  background: #103d7b;
+}
+a {
+  color: #165797;
+}
+nav a,
+nav button {
+  color: #fff;
+  background: transparent;
+  text-decoration: none;
+  font-size: 14px;
+  border-color: #647994;
+}
+nav button:hover {
+  background: #1c385b;
+}
+nav {
+  gap: 24px;
+}
+h1,
+h2,
+p,
+dl {
+  margin: 0;
+}
+h1 {
+  font-size: clamp(28px, 3vw, 36px);
+  letter-spacing: -1.4px;
+}
+h2 {
+  font-size: 17px;
+  letter-spacing: -0.35px;
+}
+p,
+footer,
+#range,
+.fine,
+dt,
+#label {
+  color: #556a82;
+}
+.heading {
+  margin: 32px 0 23px;
+}
+.notice {
+  justify-content: flex-start;
+  padding: 12px 17px;
+  color: #244e77;
+  background: #e4effa;
+  border: 1px solid #cbdff5;
+  border-radius: 9px;
+  font-size: 14px;
+}
+.notice strong {
+  font-weight: 650;
+}
+.layout {
+  display: grid;
+  grid-template-columns: 265px minmax(0, 1fr);
+  gap: 20px;
+  margin-top: 20px;
+  align-items: start;
+}
+.panel,
+aside,
+dialog {
+  padding: 22px;
+  background: white;
+  border: 1px solid #d9e2ed;
+  border-radius: 13px;
+  box-shadow: 0 2px 4px #12335405;
+  min-width: 0;
+}
+aside {
+  padding: 0;
+  overflow: hidden;
+}
+aside .top {
+  padding: 18px 17px;
+}
+#number {
+  font-size: 13px;
+  border-radius: 6px;
+  padding: 2px 9px;
+  background: #edf2f7;
+}
+#runs {
+  max-height: 540px;
+  overflow: auto;
+}
+#runs button {
+  padding: 17px;
+  text-align: left;
+  border: 0;
+  border-top: 1px solid #e1e8ed;
+  border-radius: 0;
+  width: 100%;
+  display: block;
+  overflow-wrap: anywhere;
+}
+#runs button[aria-pressed='true'] {
+  background: #edf5ff;
+  box-shadow: inset 4px 0 #2363b6;
+}
+small {
+  font-weight: 400;
+  display: block;
+  color: #52657b;
+  margin-top: 8px;
+}
+#clear {
+  margin: 15px;
+  font-size: 13px;
+}
+.badge {
+  font-size: 11px;
+  letter-spacing: 0.65px;
+  display: inline-flex;
+  font-weight: 750;
+  border-radius: 6px;
+  padding: 4px 9px;
+  background: #dff5ed;
+  color: #006347;
+}
+.block {
+  background: #ffebe7;
+  color: #ac3425;
+}
+#runs .badge {
+  margin-top: 10px;
+}
+#label {
+  font:
+    12px ui-monospace,
+    monospace;
+  letter-spacing: 0.7px;
+}
+.title {
+  justify-content: flex-start;
+  margin: 8px 0 2px;
+}
+.title h2 {
+  font-size: 25px;
+  overflow-wrap: anywhere;
+  letter-spacing: -0.9px;
+}
+#metrics {
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+  padding-top: 18px;
+  margin-top: 21px;
+  border-top: 1px solid #e1e8ed;
+  gap: 14px;
+}
+#metrics strong {
+  display: block;
+  font-size: 26px;
+  letter-spacing: -0.9px;
+  overflow-wrap: anywhere;
+}
+#metrics span,
+#note {
+  font-size: 13px;
+  color: #536881;
+}
+.pair {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 18px;
+  margin: 18px 0;
+}
+#chart,
+.pair dl {
+  margin-top: 15px;
+  font-size: 14px;
+}
+.bar {
+  height: 7px;
+  background: #edf2f7;
+  border-radius: 8px;
+  margin: 5px 0 12px;
+}
+.bar div {
+  border-radius: 8px;
+  background: #3877bd;
+  height: 100%;
+}
+.bar:first-of-type div {
+  background: #1756a5;
+}
+dl .top {
+  border-bottom: 1px solid #e6edf4;
+  padding: 8px 0;
+}
+dd {
+  font-weight: 600;
+  margin: 0;
+}
+table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 14px;
+  margin-top: 14px;
+}
+th,
+td {
+  text-align: left;
+  padding: 11px;
+  border-bottom: 1px solid #e7ecf3;
+  overflow-wrap: anywhere;
+}
+th {
+  font-size: 12px;
+  color: #50637b;
+  background: #f2f6fb;
+}
+.scroll {
+  overflow: auto;
+}
+.pager {
+  font-size: 13px;
+  margin-top: 15px;
+}
+.pager button,
+#save,
+select {
+  font-size: 13px;
+  padding: 7px 11px;
+}
+footer {
+  padding: 27px 0;
+  font-size: 13px;
+}
+#error:not(:empty) {
+  color: #9d3525;
+  margin: 15px 0;
+}
+dialog {
+  width: min(460px, 92vw);
+  color: inherit;
+  padding: 28px;
+}
+dialog::backdrop {
+  background: #10243d85;
+}
+dialog h2 {
+  font-size: 24px;
+}
+dialog p {
+  margin: 14px 0;
+}
+.close {
+  float: right;
+  padding: 4px 10px;
+}
+input {
+  width: 100%;
+  margin: 8px 0;
+}
+.fine {
+  font-size: 13px;
+}
+:focus-visible {
+  outline: 3px solid #3584ce;
+  outline-offset: 3px;
+}
+@media (max-width: 930px) {
+  .layout {
+    grid-template-columns: 1fr;
+  }
+  #runs {
+    display: flex;
+    max-height: none;
+    overflow: auto;
+  }
+  #runs button {
+    min-width: 200px;
+  }
+  aside .top {
+    padding: 12px 16px;
+  }
+  #clear {
+    margin: 9px 15px;
+  }
+  .heading {
+    margin-top: 20px;
+  }
+}
+@media (max-width: 640px) {
+  .pair {
+    grid-template-columns: 1fr;
+  }
+  #metrics {
+    grid-template-columns: 1fr 1fr;
+  }
+  .panel {
+    padding: 16px;
+  }
+  th,
+  td {
+    padding: 7px;
+    font-size: 12px;
+  }
+  nav {
+    gap: 10px;
+  }
+  nav a {
+    display: none;
+  }
+  #review .top {
+    gap: 8px;
+  }
+  #label {
+    font-size: 11px;
+  }
+  .title h2 {
+    font-size: 22px;
+  }
+  button,
+  select {
+    padding: 9px 11px;
+  }
+  .heading p {
+    font-size: 14px;
+  }
+}
+</style>
+</head>
+<body>
+<header><div class="wrap"><div class="brand"><i></i>Signal<span>392</span><b>Verify</b></div><nav>Offline viewer</nav></div></header>
+<main class="wrap">
+<div class="heading"><div><h1>Verification runs</h1><p>Review migration results and investigate differences.</p></div>
+<div class="actions"><button id="reset">Load examples</button><button class="primary" id="import">↑ &nbsp; Open reports</button><input type="file" hidden multiple accept=".jsonl,.ndjson" id="files"></div></div>
+<div class="notice"><strong id="mode">Sample data</strong><span>Reports stay in this tab. Open Verify JSONL files to replace the examples.</span></div>
+<p role="alert" id="error"></p>
+<div class="layout">
+<aside><div class="top"><h2>Run history</h2><span id="number"></span></div><div id="runs"></div><button id="clear">Clear reports</button></aside>
+<section id="review" aria-label="Run details" aria-live="polite">
+<div class="panel">
+<div class="top"><span id="label"></span><button id="save">↓ &nbsp;Export summary</button></div>
+<div class="title"><h2 id="title"></h2><span id="decision"></span></div><p id="description"></p>
+<div id="metrics"></div>
+</div>
+<div class="pair">
+<div class="panel"><h2>Exceptions by type</h2><div id="chart"></div></div>
+<div class="panel"><h2>Run checks</h2><dl id="checks"></dl></div>
+</div>
+<div class="panel"><div class="top"><h2>Exception details</h2><select id="filter" aria-label="Exception type"></select></div>
+<p id="note"></p>
+<div class="scroll"><table><thead><tr><th>Finding</th><th>Side</th><th>Field</th><th>Key token</th></tr></thead><tbody id="rows"></tbody></table></div>
+<div class="top pager"><span id="range"></span><div><button id="prev">Previous</button> <button id="next">Next</button></div></div></div>
+</section>
+</div>
+<footer>Signal392 Technologies LLC &nbsp; / &nbsp; Verify 0.4 &nbsp; · &nbsp; Imported results are self-reported. Verify their origin before release.</footer>
+</main>
+
+<script>(()=>{var u={FIELD_MISMATCH:"Field mismatch",MISSING_KEY:"Missing key",EXTRA_KEY:"Extra key",ORPHAN:"Missing parent",INVALID_AMOUNT:"Invalid amount",INVALID_KEY:"Invalid key",DUPLICATE_KEY:"Duplicate key",EMPTY_INPUT:"Empty input"},b=t=>Number.isSafeInteger(t)&&t>=0;function E(t){let n=t.trim().split(/\r?\n/).map(c=>JSON.parse(c)),e=n.pop(),a=n.shift(),r=c=>{if(!c)throw Error("Incomplete or inconsistent report")};r(a?.type==="policy"&&e?.type==="summary"&&["BLOCK","MATCH"].includes(e.result)&&typeof e.runId=="string"&&/^[0-9a-f-]{36}$/.test(e.runId)),r(Number.isFinite(Date.parse(e.finishedAt))&&[e.sourceRows,e.targetRows,e.exceptions,e.details,e.changedRows,e.toleratedFields].every(b)),r(e.counts&&typeof e.counts=="object"&&!Array.isArray(e.counts)&&Object.entries(e.counts).every(([c,m])=>Object.hasOwn(u,c)&&b(m)&&m>0)),r(Object.values(e.counts).reduce((c,m)=>c+m,0)===e.exceptions&&e.details===n.length&&e.details<=e.exceptions&&e.truncated===e.details<e.exceptions),r(e.result==="MATCH"==(e.exceptions===0)),e.result==="MATCH"&&r(e.sourceRows>0&&e.sourceRows===e.targetRows&&!e.changedRows);let o={...e.counts},l=n.map(c=>(r(Object.hasOwn(o,c.type)&&--o[c.type]>=0&&["source","target","both"].includes(c.side)&&typeof c.keyToken=="string"&&/^[0-9a-f]{64}$/.test(c.keyToken)),{type:c.type,field:typeof c.field=="string"?c.field.slice(0,64):"\u2014",side:c.side,keyToken:c.keyToken.slice(0,12)})),{runId:d,finishedAt:x,result:w,sourceRows:S,targetRows:O,exceptions:N,counts:L,toleratedFields:D,changedRows:_,truncated:A}=e;return{summary:{runId:d,finishedAt:x,result:w,sourceRows:S,targetRows:O,exceptions:N,counts:L,toleratedFields:D,changedRows:_,truncated:A},rows:l,checks:{"Batch markers":e.assurance?.watermark==="matched"?"Matched":"Not asserted","Temporary records":e.assurance?.scratch==="AES-256-GCM"?"AES-256-GCM":"Not asserted","Report values":a.includeValues===!1?"Redacted":"May be present","Detail coverage":A?"Capped":"Complete"}}}var s=t=>document.getElementById(t),i=(t,n="",e="")=>{let a=document.createElement(t);return a.textContent=n,a.className=e,a},R=(t,n)=>{let e=i("div","","top");return e.append(t,n),e},T=t=>i("span",t,"badge "+t.toLowerCase()),k=t=>t.toLocaleString("en-US"),j=t=>new Date(t.finishedAt).toLocaleString("en-US",{month:"short",day:"numeric",year:"numeric",hour:"numeric",minute:"2-digit"});function C(t,n,e,a,r){let o=Object.entries(e).flatMap(([l,d])=>Array.from({length:d},(x,w)=>({type:l,field:l==="FIELD_MISMATCH"?"amount":l==="ORPHAN"?"account_id":"\u2014",side:l==="FIELD_MISMATCH"?"both":"target",keyToken:"sample-"+l.slice(0,2)+"-"+(w+1)})));return{title:t,summary:{result:o.length?"BLOCK":"MATCH",sourceRows:n,targetRows:n,exceptions:o.length,counts:e,toleratedFields:a,finishedAt:r,truncated:!1},rows:o,checks:{"Batch markers":"Matched","Temporary records":"AES-256-GCM","Report values":"Redacted","Detail coverage":"Complete"}}}var v=()=>[C("Payment migration",128640,{FIELD_MISMATCH:12,ORPHAN:4,MISSING_KEY:2,EXTRA_KEY:2},86,"2026-12-12T15:24Z"),C("Account balances",48250,{},13,"2026-12-12T13:42Z"),C("Invoice reconciliation",9521,{DUPLICATE_KEY:3,MISSING_KEY:3},0,"2026-12-11T18:30Z")],f=[],I=0,p=0,h=0;function g(t,n){if(h++,f=t,s("mode").textContent=n,s("error").textContent="",s("runs").replaceChildren(),s("number").textContent=t.length,s("review").hidden=!t.length,s("clear").disabled=!t.length,t.forEach(({title:e,summary:a},r)=>{let o=i("button",e);o.append(i("small",j(a)),T(a.result)),o.onclick=()=>M(r),s("runs").append(o)}),t.length)M(0);else for(let e of["chart","checks","rows","metrics","title","label","description","range","note","filter"])s(e).replaceChildren()}function M(t){I=t,p=0;let{summary:n,title:e,checks:a}=f[t];[...s("runs").children].forEach((r,o)=>r.setAttribute("aria-pressed",t===o)),s("label").textContent=n.runId?"RUN / "+n.runId.slice(0,12):"EXAMPLE / 0"+(t+1),s("title").textContent=e,s("decision").replaceChildren(T(n.result)),s("description").textContent=n.exceptions?"Resolve the flagged exceptions before cutover.":"All configured comparisons passed for this run.",s("metrics").replaceChildren(...[["Source rows",n.sourceRows],["Target rows",n.targetRows],["Exceptions",n.exceptions],["Within tolerance",n.toleratedFields]].map(([r,o])=>{let l=i("div");return l.append(i("span",r),i("strong",k(o))),l})),s("checks").replaceChildren(...Object.entries(a).map(([r,o])=>R(i("dt",r),i("dd",o)))),s("chart").replaceChildren(),s("filter").replaceChildren(new Option("All findings","")),n.exceptions||s("chart").append(i("p","No exceptions recorded."));for(let[r,o]of Object.entries(n.counts).sort((l,d)=>d[1]-l[1])){let l=i("div","","bar"),d=i("div");d.style.width=o/n.exceptions*100+"%",l.append(d),s("chart").append(R(i("span",u[r]),i("strong",k(o))),l),s("filter").add(new Option(u[r],r))}s("note").textContent=n.truncated?"Detail limit reached. Counts include exceptions omitted from this file.":"Only shortened key tokens are shown.",y()}function y(){let t=f[I].rows.filter(e=>!s("filter").value||e.type===s("filter").value),n=p*8;s("rows").replaceChildren(...t.slice(n,n+8).map(e=>{let a=i("tr");return a.append(...[u[e.type],e.side,e.field,e.keyToken].map(r=>i("td",r))),a})),s("range").textContent=t.length?n+1+"\u2013"+Math.min(n+8,t.length)+" of "+k(t.length):"No findings",s("prev").disabled=!p,s("next").disabled=n+8>=t.length}s("prev").onclick=()=>{p--,y()};s("next").onclick=()=>{p++,y()};s("filter").onchange=()=>{p=0,y()};s("save").onclick=()=>{let t=f[I],n=i("a");n.href=URL.createObjectURL(new Blob([JSON.stringify({sample:!t.summary.runId,...t.summary},null,2)],{type:"application/json"})),n.download="verify-"+(t.summary.runId||"sample")+".json",n.click(),setTimeout(()=>URL.revokeObjectURL(n.href),1e3)};s("reset").onclick=()=>g(v(),"Sample data");s("clear").onclick=()=>g([],"No reports");s("import").onclick=()=>s("files").click();s("files").onchange=async t=>{let n=[...t.target.files],e=++h;if(t.target.value="",!!n.length)try{if(n.length>20||n.reduce((r,o)=>r+o.size,0)>20*1024*1024)throw Error();let a=[];for(let r of n)a.push({...E(await r.text()),title:r.name.replace(/\.(jsonl|ndjson)$/i,"")});if(new Set(a.map(r=>r.summary.runId)).size!==a.length)throw Error();h===e&&g(a.sort((r,o)=>Date.parse(o.summary.finishedAt)-Date.parse(r.summary.finishedAt)),"Local reports")}catch{h===e&&(s("error").textContent="Could not open the selection. Choose up to 20 distinct, complete Verify JSONL reports totaling 20 MiB or less.")}};g(v(),"Sample data");})();
+</script></body></html>

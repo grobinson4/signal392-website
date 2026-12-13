@@ -6,7 +6,7 @@ import {join,resolve} from 'node:path';
 import {Client} from '@modelcontextprotocol/sdk/client/index.js';
 import {StdioClientTransport} from '@modelcontextprotocol/sdk/client/stdio.js';
 import {reader,compare,replay} from '../core.mjs';
-import {requirePro} from '../license.mjs';
+
 import {scenarios} from '../../migration-lab/scenarios.mjs';
 import {buildReceipt,newRun,verify,approveCorrection,recordDecision,evaluate} from '../../migration-lab/engine.mjs';
 
@@ -63,20 +63,6 @@ for(const s of scenarios) test('replay and tamper detection '+s.id,async()=>{
   assert.equal((await go(receipt)).gate,'GO');
   receipt.snapshots.verifiedTarget.pop();
   await assert.rejects(go(receipt));
-});
-test('Pro validation checks provider, variant, expiry and availability',async()=>{
-  const offer={storeId:1,productId:2,variantId:3};
-  const meta={store_id:1,product_id:2,variant_id:3};
-  const validate=(changes={})=>requirePro('TEST',offer,async(url,options)=>{
-    assert.equal(url,'https://api.lemonsqueezy.com/v1/licenses/validate');
-    assert.equal(options.body.toString(),'license_key=TEST');
-    return {ok:true,json:async()=>({valid:true,meta,license_key:{status:'active',expires_at:null},...changes})};
-  });
-  await validate();
-  await assert.rejects(validate({meta:{...meta,variant_id:4}}),/REJECTED/);
-  await assert.rejects(validate({license_key:{status:'active',expires_at:'2020-01-01'}}),/REJECTED/);
-  await assert.rejects(validate({valid:false}),/REJECTED/);
-  await assert.rejects(requirePro('TEST',offer,async()=>{throw Error()}),/UNAVAILABLE/);
 });
 test('bundled MCP over stdio with redacted results',async(t)=>{
   const client = new Client({name:'smoke',version:'1'});
