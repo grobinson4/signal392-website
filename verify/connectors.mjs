@@ -1,3 +1,4 @@
+import { verifyPermissions, verifyIsolation } from './safeguards.mjs';
 import { createRequire } from 'node:module';
 import { resolve, isAbsolute } from 'node:path';
 import { createReadStream, lstatSync } from 'node:fs';
@@ -18,6 +19,7 @@ const database = z
     passwordEnv: z.string().regex(/^SIGNAL392_DB_[A-Z0-9_]+$/),
     schema: name,
     table: name,
+    watermark: z.strictObject({ schema: name, table: name, field: name }).optional(),
     localTest: z.boolean().default(false),
   })
   .refine((c) => !c.localTest || c.host === '127.0.0.1');
@@ -67,6 +69,7 @@ export const policy = z
         : ['host', 'port', 'database', 'schema', 'table'].every((k) => a[k] === b[k]));
     return (
       !same &&
+      (a.kind === 'csv' || b.kind === 'csv' || (a.watermark && b.watermark)) &&
       unique(p.columns) &&
       unique(p.keys) &&
       p.columns.every((c) => !Object.hasOwn(Object.prototype, c)) &&
@@ -142,13 +145,15 @@ async function postgres(load, c, password, work, timeout) {
   });
   try {
     await client.connect();
+    await client.query('SET search_path TO pg_catalog');
     await client.query('BEGIN ISOLATION LEVEL REPEATABLE READ READ ONLY');
-    await work(async (sql, accept) => {
+    const evidence = await work(async (sql, accept) => {
       const cursor = client.query(new Cursor(sql, [], { rowMode: 'array', batchSize: 256 }));
       for await (const row of cursor) accept(row);
     });
     if (broken) throw broken;
     await client.query('ROLLBACK');
+    return evidence;
   } finally {
     await client.end();
   }
@@ -180,7 +185,9 @@ export async function sqlServer(driver, c, password, work, timeout) {
     const run = (sql, accept) =>
       new Promise((ok, no) => {
         fail = no;
-        const req = new Request(sql, (err) => (err ? no(err) : ok()));
+        const req = new Request(sql, (err) =>
+          err ? no(err.number === 3952 ? Error('SNAPSHOT_REQUIRED') : err) : ok(),
+        );
         req.on('row', (cells) => {
           try {
             accept(cells.map((cell) => cell.value));
@@ -191,9 +198,14 @@ export async function sqlServer(driver, c, password, work, timeout) {
         });
         conn.execSqlBatch(req);
       });
-    await run('SET TRANSACTION ISOLATION LEVEL SNAPSHOT; BEGIN TRANSACTION');
-    await work(run);
+    try {
+      await run('SET TRANSACTION ISOLATION LEVEL SNAPSHOT; BEGIN TRANSACTION');
+    } catch {
+      throw Error('SNAPSHOT_REQUIRED');
+    }
+    const evidence = await work(run);
     await run('ROLLBACK TRANSACTION');
+    return evidence;
   } finally {
     conn.close();
   }
@@ -207,8 +219,28 @@ export async function streamSide(c, work, timeout) {
   const root = process.env.SIGNAL392_VERIFY_DRIVERS;
   if (!root || !isAbsolute(root)) throw Error('DB_DRIVERS_REQUIRED');
   const load = createRequire(resolve(root, 'package.json'));
-  const read = (run) =>
-    work((table, columns, accept, money) => run(select(c.kind, table, columns, money), accept));
+  const read = async (run) => {
+    await verifyIsolation(run, c.kind);
+    const checked = new Set();
+    const scan = async (table, columns, accept, money) => {
+      await verifyPermissions(run, c.kind, table);
+      checked.add(table.schema + '.' + table.table);
+      await run(select(c.kind, table, columns, money), accept);
+    };
+    let watermark;
+    if (c.watermark) {
+      let count = 0;
+      await scan(c.watermark, [c.watermark.field], ([value]) => {
+        if (++count > 1 || typeof value !== 'string' || !value.trim() || value.length > 256)
+          throw Error('INVALID_WATERMARK');
+        watermark = value;
+      });
+      if (count !== 1) throw Error('INVALID_WATERMARK');
+    }
+    await work(scan);
+    await verifyIsolation(run, c.kind);
+    return { watermark, checked: checked.size };
+  };
   if (c.kind === 'postgres') return postgres(load, c, password, read, timeout);
   return sqlServer(load('tedious'), c, password, read, timeout);
 }

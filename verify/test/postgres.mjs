@@ -15,7 +15,14 @@ test('PostgreSQL cursor, SELECT-only role and bundled CLI', { skip: !port }, asy
   const host = '127.0.0.1',
     database = 'postgres',
     schema = 'v' + randomBytes(6).toString('hex');
-  const admin = new Client({ host, port, user: 'postgres', database });
+  const admin = new Client({
+    host,
+    port,
+    user: 'postgres',
+    password: process.env.SIGNAL392_TEST_PG_PASSWORD,
+    database,
+  });
+  const secret = 'V!5' + randomBytes(16).toString('hex');
   await admin.connect();
   t.after(async () => {
     try {
@@ -25,10 +32,10 @@ test('PostgreSQL cursor, SELECT-only role and bundled CLI', { skip: !port }, asy
     }
   });
   await admin.query(`CREATE SCHEMA ${schema};
-    CREATE ROLE ${schema} LOGIN;
+    CREATE ROLE ${schema} LOGIN PASSWORD '${secret}';
     CREATE TABLE ${schema}.legacy AS SELECT i AS id, i%3 AS account, 9007199254740993.02::numeric AS amount FROM generate_series(1,2000) i;
     CREATE TABLE ${schema}.migrated AS SELECT id,account,amount+CASE WHEN id=10 THEN 0.02 ELSE 0.01 END AS amount FROM ${schema}.legacy ORDER BY id DESC;
-    CREATE TABLE ${schema}.parents AS SELECT generate_series(0,2) AS id;
+    CREATE TABLE ${schema}.batch AS SELECT 42 AS revision; CREATE TABLE ${schema}.parents AS SELECT generate_series(0,2) AS id;
     GRANT USAGE ON SCHEMA ${schema} TO ${schema};
     GRANT SELECT ON ALL TABLES IN SCHEMA ${schema} TO ${schema};`);
   const source = {
@@ -39,6 +46,7 @@ test('PostgreSQL cursor, SELECT-only role and bundled CLI', { skip: !port }, asy
     port,
     user: schema,
     table: 'legacy',
+    watermark: { schema, table: 'batch', field: 'revision' },
     localTest: true,
     passwordEnv: 'SIGNAL392_DB_TEST',
   };
@@ -65,7 +73,7 @@ test('PostgreSQL cursor, SELECT-only role and bundled CLI', { skip: !port }, asy
         SIGNAL392_VERIFY_POLICY: path,
         SIGNAL392_VERIFY_DRIVERS: root,
         SIGNAL392_VERIFY_REPORTS: dir,
-        SIGNAL392_DB_TEST: 'local',
+        SIGNAL392_DB_TEST: secret,
       },
     },
   ).catch((e) => e);

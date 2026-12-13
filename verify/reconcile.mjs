@@ -1,10 +1,12 @@
+import { scratchCipher } from './safeguards.mjs';
 import { createHash, randomUUID, randomBytes, createHmac } from 'node:crypto';
 import {
   closeSync,
   openSync,
   writeFileSync,
   mkdtempSync,
-  renameSync,
+  unlinkSync,
+  fsyncSync,
   rmSync,
   lstatSync,
   readFileSync,
@@ -39,15 +41,25 @@ export async function reconcile(raw, directory, signal) {
     if (Date.now() - start > p.timeoutSeconds * 1000) throw Error('DEADLINE');
   };
   const temp = mkdtempSync(join(directory, '.verify-'));
-  const stage = join(temp, 'pending.jsonl');
+  const cipher = scratchCipher();
+  const output = join(directory, id + '.jsonl');
+  const marks = [];
   let db, fd;
   try {
     db = new DatabaseSync(join(temp, 'index.db'));
-    db.exec('PRAGMA cache_size=-8192; PRAGMA journal_mode=OFF; PRAGMA synchronous=OFF; BEGIN');
-    fd = openSync(stage, 'wx', 0o600);
-    const report = (record) => writeFileSync(fd, JSON.stringify(record) + '\n');
+    db.exec(
+      'PRAGMA temp_store=MEMORY; PRAGMA cache_size=-8192; PRAGMA journal_mode=OFF; PRAGMA synchronous=OFF; BEGIN',
+    );
+    db.exec('CREATE TABLE reports (seq INTEGER PRIMARY KEY, record BLOB NOT NULL)');
+    const save = db.prepare('INSERT INTO reports VALUES(?,?)');
+    let entries = 0;
+    const report = (record) => {
+      entries++;
+      save.run(entries, cipher.seal('report:' + entries, JSON.stringify(record)));
+    };
     const summary = {
-      version: '0.2.0',
+      version: '0.3.0',
+      assurance: { scratch: 'AES-256-GCM', watermark: 'not-applicable', databases: {} },
       runId: id,
       policySha256: sha(JSON.stringify(p)),
       startedAt: new Date(start).toISOString(),
@@ -98,12 +110,12 @@ export async function reconcile(raw, directory, signal) {
     );
     for (const side of sides) {
       const endpoint = p[side];
-      db.exec('CREATE TABLE ' + side + ' (k TEXT PRIMARY KEY, payload TEXT, n INTEGER) WITHOUT ROWID');
+      db.exec('CREATE TABLE ' + side + ' (k TEXT PRIMARY KEY, payload BLOB, n INTEGER) WITHOUT ROWID');
       const insert = db.prepare(
         'INSERT INTO ' + side + ' VALUES(?,?,1) ON CONFLICT(k) DO UPDATE SET n=n+1 RETURNING n',
       );
       const refs = [];
-      await streamSide(
+      const evidence = await streamSide(
         endpoint,
         async (read) => {
           for (const [i, r] of p.references.entries()) {
@@ -112,7 +124,7 @@ export async function reconcile(raw, directory, signal) {
             const put = db.prepare('INSERT OR IGNORE INTO ' + table + ' VALUES(?)');
             await read(r[side], [r.parentField], ([v]) => {
               check();
-              if (v !== null && v !== '') put.run(JSON.stringify(v));
+              if (v !== null && v !== '') put.run(cipher.token('ref', JSON.stringify(v)));
             });
             refs.push({
               ...r,
@@ -134,8 +146,11 @@ export async function reconcile(raw, directory, signal) {
               const parts = indices.map((i) => row[i]),
                 key = JSON.stringify(parts);
               if (parts.some((v) => !v?.trim())) issue('INVALID_KEY', side, key, { ordinal });
-              else if (insert.get(key, JSON.stringify(row)).n > 1)
-                issue('DUPLICATE_KEY', side, key, { ordinal });
+              else {
+                const token = cipher.token('row', key);
+                if (insert.get(token, cipher.seal(side + ':' + token, JSON.stringify(row))).n > 1)
+                  issue('DUPLICATE_KEY', side, key, { ordinal });
+              }
               for (const i of limits.keys()) {
                 if (row[i] !== null && !decimal.test(row[i]))
                   issue(
@@ -149,7 +164,7 @@ export async function reconcile(raw, directory, signal) {
               for (const r of refs) {
                 const v = row[r.index],
                   blank = v === null || v === '';
-                if (blank ? r.nullable : r.find.get(JSON.stringify(v))) continue;
+                if (blank ? r.nullable : r.find.get(cipher.token('ref', JSON.stringify(v)))) continue;
                 issue(
                   'ORPHAN',
                   side,
@@ -164,9 +179,26 @@ export async function reconcile(raw, directory, signal) {
         },
         p.timeoutSeconds * 1000,
       );
+      if (endpoint.kind !== 'csv') {
+        summary.assurance.databases[side] = {
+          engine: endpoint.kind,
+          selectOnlyRelations: evidence.checked,
+          isolation: endpoint.kind === 'postgres' ? 'repeatable read, read only' : 'snapshot',
+        };
+        marks.push(evidence.watermark);
+      }
       if (!summary[side + 'Rows']) issue('EMPTY_INPUT', side, '[]');
     }
+    if (marks.length === 2) {
+      if (!marks[0] || marks[0] !== marks[1]) throw Error('WATERMARK_MISMATCH');
+      summary.assurance.watermark = 'matched';
+    }
     db.exec('COMMIT');
+    function decode(side, token, data) {
+      const row = JSON.parse(cipher.open(side + ':' + token, data));
+      const key = JSON.stringify(indices.map((i) => row[i]));
+      return { row, key };
+    }
     const rows = db.prepare(
       'SELECT s.k,s.payload a,t.payload b,s.n sn,t.n tn FROM source s LEFT JOIN target t ON s.k=t.k',
     );
@@ -174,13 +206,13 @@ export async function reconcile(raw, directory, signal) {
     for (const { k, a, b, sn, tn } of rows.iterate()) {
       if (++count % 2048 === 0) await new Promise((resolve) => setImmediate(resolve));
       check();
+      const { row: left, key } = decode('source', k, a);
       if (b === null) {
-        issue('MISSING_KEY', 'target', k);
+        issue('MISSING_KEY', 'target', key);
         continue;
       }
-      if (sn !== 1 || tn !== 1 || a === b) continue;
-      const left = JSON.parse(a),
-        right = JSON.parse(b);
+      const { row: right } = decode('target', k, b);
+      if (sn !== 1 || tn !== 1) continue;
       let changed = false;
       for (let i = 0; i < left.length; i++) {
         const x = left[i],
@@ -199,30 +231,39 @@ export async function reconcile(raw, directory, signal) {
           context.tolerance = p.tolerances[p.columns[i]];
           values.absoluteDelta = display(abs);
         }
-        issue('FIELD_MISMATCH', 'both', k, context, values);
+        issue('FIELD_MISMATCH', 'both', key, context, values);
         changed = true;
       }
       if (changed) summary.changedRows++;
     }
-    for (const { k } of db
-      .prepare('SELECT t.k FROM target t LEFT JOIN source s ON t.k=s.k WHERE s.k IS NULL')
+    for (const { k, payload } of db
+      .prepare('SELECT t.k,t.payload FROM target t LEFT JOIN source s ON t.k=s.k WHERE s.k IS NULL')
       .iterate()) {
       if (++count % 2048 === 0) await new Promise((resolve) => setImmediate(resolve));
       check();
-      issue('EXTRA_KEY', 'target', k);
+      issue('EXTRA_KEY', 'target', decode('target', k, payload).key);
     }
     check();
     summary.finishedAt = new Date().toISOString();
     report({ type: 'summary', ...summary });
+    fd = openSync(output, 'wx', 0o600);
+    let published = 0;
+    for (const { seq, record } of db.prepare('SELECT seq,record FROM reports ORDER BY seq').iterate()) {
+      if (++published !== seq) throw Error('REPORT_INTEGRITY');
+      writeFileSync(fd, cipher.open('report:' + seq, record) + '\n');
+    }
+    if (published !== entries) throw Error('REPORT_INTEGRITY');
+    fsyncSync(fd);
     closeSync(fd);
     fd = undefined;
-    db.close();
-    db = undefined;
-    renameSync(stage, join(directory, summary.report));
     return summary;
   } finally {
     try {
-      if (fd !== undefined) closeSync(fd);
+      cipher.dispose();
+      if (fd !== undefined) {
+        closeSync(fd);
+        unlinkSync(output);
+      }
       db?.close();
     } finally {
       rmSync(temp, { force: true, recursive: true });
