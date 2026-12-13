@@ -12,6 +12,10 @@ const pair = z.strictObject({
   keys: z.array(z.string().min(1).max(128)).min(1).max(8),
 });
 const messages = new Set([
+  'SELECT_ONLY_REQUIRED',
+  'SNAPSHOT_REQUIRED',
+  'INVALID_WATERMARK',
+  'WATERMARK_MISMATCH',
   'DB_DRIVERS_REQUIRED',
   'DB_CREDENTIAL_REQUIRED',
   'VERIFY_BUSY',
@@ -50,7 +54,7 @@ async function start() {
     if (result.result === 'BLOCK' || (result.gate && result.gate !== 'GO')) process.exitCode = 1;
     return;
   }
-  const server = new McpServer({ name: 'signal392-verify', version: '0.2.0' });
+  const server = new McpServer({ name: 'signal392-verify', version: '0.3.0' });
   function register(name, description, inputSchema, execute, openWorldHint = false) {
     server.registerTool(
       name,

@@ -7,7 +7,12 @@
     "schema": "dbo",
     "table": "payments",
     "user": "verify_reader",
-    "passwordEnv": "SIGNAL392_DB_SOURCE"
+    "passwordEnv": "SIGNAL392_DB_SOURCE",
+    "watermark": {
+      "schema": "dbo",
+      "table": "verification_batch",
+      "field": "batch_id"
+    }
   },
   "target": {
     "kind": "postgres",
@@ -17,18 +22,40 @@
     "schema": "public",
     "table": "payments",
     "user": "verify_reader",
-    "passwordEnv": "SIGNAL392_DB_TARGET"
+    "passwordEnv": "SIGNAL392_DB_TARGET",
+    "watermark": {
+      "schema": "public",
+      "table": "verification_batch",
+      "field": "batch_id"
+    }
   },
-  "columns": ["payment_id", "account_id", "amount", "currency"],
-  "keys": ["payment_id"],
-  "tolerances": {"amount": "0.01"},
-  "references": [{
-    "field": "account_id",
-    "parentField": "account_id",
-    "source": {"schema": "dbo", "table": "accounts"},
-    "target": {"schema": "public", "table": "accounts"},
-    "nullable": false
-  }],
+  "columns": [
+    "payment_id",
+    "account_id",
+    "amount",
+    "currency"
+  ],
+  "keys": [
+    "payment_id"
+  ],
+  "tolerances": {
+    "amount": "0.01"
+  },
+  "references": [
+    {
+      "field": "account_id",
+      "parentField": "account_id",
+      "source": {
+        "schema": "dbo",
+        "table": "accounts"
+      },
+      "target": {
+        "schema": "public",
+        "table": "accounts"
+      },
+      "nullable": false
+    }
+  ],
   "includeValues": false,
   "maxDetails": 10000,
   "timeoutSeconds": 600

@@ -1,8 +1,12 @@
-# Signal392 Verify · 0.2.0
+# Signal392 Verify · 0.3.0
 
 A local MCP server with read-only source connectors and CLI for snapshot parity and independent replay of the Signal392 Migration Lab. This evaluation release includes the runtime bundle. It requires Node.js 22.14 or later and includes the CSV and receipt runtime. SQL Server and PostgreSQL require a separate driver installation. Use approved synthetic or de-identified exports.
 
-## New in 0.2
+## New in 0.3
+
+Database pairs now require matching batch markers. Verify checks effective access and transaction isolation and encrypts sensitive scratch data. Read the [upgrade instructions and live acceptance results](READINESS.md) before reusing a 0.2 policy.
+
+## Streaming reconciliation
 
 Run `node verify/examples/demo.mjs` from the repository root for a synthetic reconciliation with monetary and foreign-key exceptions. See [streaming setup and reports](STREAMING.md) for SQL Server, PostgreSQL, CSV, the reconcile_migration MCP tool and local JSON Lines reports.
 

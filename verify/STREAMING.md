@@ -1,4 +1,4 @@
-# Verify 0.2 · Streaming reconciliation
+# Verify 0.3 · Streaming reconciliation
 
 ## Run a local example
 
@@ -11,6 +11,8 @@ node verify/examples/demo.mjs
 The demo creates synthetic CSV files and a policy in a fresh temporary directory. It prints the report location. Payment 101 is within one cent, payment 102 differs by two cents and payment 103 points to an unknown account. The final result is BLOCK with two changed rows and three exceptions. The example explicitly enables local values. No connection or credentials are needed.
 
 ## Configure an approved run
+
+Read [readiness checks](READINESS.md) for the required batch markers, permission checks and storage boundary.
 
 1. Copy [database-policy.json](examples/database-policy.json) outside your repository. Replace the example endpoints with authorized snapshot tables or views. Use separate logins with SELECT only on the selected relations. Never use an administrative or application writer account. Keep the policy and driver directory writable only by the operator.
 2. Supply the two password environment variables through your local secret manager. Only credential variable names beginning with SIGNAL392_DB_ are accepted. Never put passwords in the policy, the MCP request, command history or a checked-in configuration. The MCP host process must inherit these variables. Use the CLI if credentials must stay out of the AI host.
@@ -45,10 +47,10 @@ CLI exits 0 for MATCH, 1 for BLOCK and 2 for errors. Treat an error, interrupted
 
 Exception types are INVALID_KEY, DUPLICATE_KEY, MISSING_KEY, EXTRA_KEY, INVALID_AMOUNT, FIELD_MISMATCH, ORPHAN and EMPTY_INPUT. A row can have multiple exceptions. changedRows covers shared, unique rows with field mismatches. toleratedFields counts nonzero differences within limits. maxDetails caps detail lines only. Inspect truncated before treating the report as exhaustive.
 
-By default a random per-run keyed hash links related details without returning keys or values. Ordinals are scan positions, not stable row IDs. With includeValues enabled the local report also contains keys and relevant raw values, including exact absolute monetary deltas for mismatches. Keep this off for sensitive records unless explicitly authorized. Reports remain on disk until removed. Temporary SQLite files contain raw projections even when reports are redacted. Normal and handled error exits remove them. After a crash, check for abandoned .verify-* directories before reusing the host. Remove only after confirming the corresponding job has stopped.
+By default a random per-run keyed hash links related details without returning keys or values. Ordinals are scan positions, not stable row IDs. With includeValues enabled the local report also contains keys and relevant raw values, including exact absolute monetary deltas for mismatches. Keep this off for sensitive records unless explicitly authorized. Reports remain on disk until removed. Projected records and pending report contents are encrypted in the temporary SQLite database. Completed JSON Lines reports are readable files. Normal and handled error exits remove them. After a crash, check for abandoned .verify-* directories before reusing the host. Remove only after confirming the corresponding job has stopped.
 
 ## Acceptance before deployment
 
 Use a disposable schema or trusted fixtures. Confirm the role grants, consistent watermark, TLS trust and snapshot settings with the database owner. Exercise an exact match, cent boundary, duplicate, missing parent, canceled run and permission failure. Compare aggregate counts with independent queries. Measure peak disk, CPU, memory and duration on representative row widths. Verify the actual SQL Server version and driver against a real instance before production use.
 
-The optional PostgreSQL integration test uses a disposable local trust-authenticated instance with an administrative postgres role to create and remove a random schema and SELECT-only test user. Set SIGNAL392_TEST_PG_PORT only for a dedicated disposable test cluster. The application uses the restricted role. The SQL Server unit test uses real Tedious Request objects and a simulated connection.
+Run the [live acceptance suite](READINESS.md) with both disposable engines.
