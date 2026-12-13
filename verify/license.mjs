@@ -5,11 +5,11 @@ export const digest = (data) => createHash('sha256').update(data).digest('hex');
 export function configuredOffer(o) {
   if (o.provider === 'stripe')
     return (
-      o.storeId === 'stripe-sandbox' &&
-      o.testMode === true &&
-      /^prod_[a-zA-Z0-9]+$/.test(o.productId) &&
-      /^price_[a-zA-Z0-9]+$/.test(o.variantId) &&
-      o.serviceOrigin === 'https://pbqhfqnolomcdloreqjv.supabase.co/functions/v1/verify' &&
+      o.storeId === 'stripe-live' &&
+      o.testMode === false &&
+      o.productId === 'prod_VniZgUICPHmA1c' &&
+      o.variantId === 'price_1Um78kPGi2RlHkFGs74diW0W' &&
+      o.serviceOrigin === 'https://pbqhfqnolomcdloreqjv.supabase.co/functions/v1/verify-live' &&
       !!o.publicKey
     );
   return (

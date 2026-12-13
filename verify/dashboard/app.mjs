@@ -60,7 +60,13 @@ const examples = () => [
     '2026-12-12T15:24Z',
   ),
   sample('Account balances', 48250, {}, 13, '2026-12-12T13:42Z'),
-  sample('Invoice reconciliation', 9521, { DUPLICATE_KEY: 3, MISSING_KEY: 3 }, 0, '2026-12-11T18:30Z'),
+  sample(
+    'Invoice reconciliation',
+    9521,
+    { DUPLICATE_KEY: 3, MISSING_KEY: 3 },
+    0,
+    '2026-12-11T18:30Z',
+  ),
 ];
 let runs = [],
   index = 0,
@@ -188,10 +194,14 @@ $('files').onchange = async (e) => {
   e.target.value = '';
   if (!files.length) return;
   try {
-    if (files.length > 20 || files.reduce((sum, f) => sum + f.size, 0) > 20 * 1024 * 1024) throw Error();
+    if (files.length > 20 || files.reduce((sum, f) => sum + f.size, 0) > 20 * 1024 * 1024)
+      throw Error();
     const results = [];
     for (const f of files)
-      results.push({ ...parseReport(await f.text()), title: f.name.replace(/\.(jsonl|ndjson)$/i, '') });
+      results.push({
+        ...parseReport(await f.text()),
+        title: f.name.replace(/\.(jsonl|ndjson)$/i, ''),
+      });
     if (new Set(results.map((r) => r.summary.runId)).size !== results.length) throw Error();
     if (epoch === id)
       show(
@@ -206,48 +216,74 @@ $('files').onchange = async (e) => {
 };
 show(examples(), 'Sample data');
 /* billing starts */
+let generation = 0;
 $('billing').onclick = () => $('account').showModal();
 $('account').onclose = () => {
+  generation++;
   $('license').value = '';
   $('issued').value = '';
   $('issued').type = 'password';
   $('issue').hidden = true;
   $('reveal').textContent = 'Show key';
   $('checkout').removeAttribute('href');
+  $('saved').checked = false;
+  $('saved').onchange = null;
+  $('checkout').hidden = true;
   $('prepare').disabled = false;
   $('status').textContent = '';
 };
-$('availability').textContent = 'Evaluation release. Online subscriptions are not enabled.';
+$('availability').textContent = 'Checkout temporarily unavailable.';
 async function billing() {
   const o = await (await fetch('../offer.json', { cache: 'no-store' })).json();
   if (
     o.provider !== 'stripe' ||
-    o.testMode !== true ||
+    o.testMode !== false ||
+    o.storeId !== 'stripe-live' ||
     !o.publicKey ||
-    o.serviceOrigin !== 'https://pbqhfqnolomcdloreqjv.supabase.co/functions/v1/verify'
+    o.serviceOrigin !== 'https://pbqhfqnolomcdloreqjv.supabase.co/functions/v1/verify-live'
   )
     return;
   if (
-    !o.checkoutUrl.startsWith('https://buy.stripe.com/test_') ||
-    !o.portalUrl.startsWith('https://billing.stripe.com/p/login/test_')
+    o.checkoutUrl !== 'https://buy.stripe.com/eVq14pfit0ME9nVcyw4gg00' ||
+    o.portalUrl !== 'https://billing.stripe.com/p/login/eVq14pfit0ME9nVcyw4gg00'
   )
     return;
   $('portal').href = o.portalUrl;
   $('availability').textContent =
-    'Stripe sandbox · $29 USD per month · No real charges. Use test payment details only.';
+    '$29 USD per month. Renews automatically until canceled. Manage your subscription below to cancel at the end of the paid period.';
   $('manage').hidden = false;
   $('prepare').onclick = async () => {
+    const attempt = ++generation;
     $('prepare').disabled = true;
+    try {
+      const response = await fetch(o.serviceOrigin + '/health', {
+        cache: 'no-store',
+        signal: AbortSignal.timeout(12000),
+      });
+      const h = await response.json();
+      if (!response.ok || h.sandbox !== false || !h.ready || !h.webhook || !h.checkout)
+        throw Error();
+    } catch {
+      if (generation !== attempt) return;
+      $('status').textContent = 'Checkout is unavailable. Please try again later.';
+      $('prepare').disabled = false;
+      return;
+    }
+    if (generation !== attempt || !$('account').open) return;
     const hex = (bytes) => Array.from(bytes, (b) => b.toString(16).padStart(2, '0')).join('');
-    const key = 'svt_' + hex(crypto.getRandomValues(new Uint8Array(32)));
+    const key = 'svl_' + hex(crypto.getRandomValues(new Uint8Array(32)));
     const digest = hex(
       new Uint8Array(await crypto.subtle.digest('SHA-256', new TextEncoder().encode(key))),
     );
-    if (!$('account').open) return;
+    if (generation !== attempt || !$('account').open) return;
     const url = new URL(o.checkoutUrl);
     url.searchParams.set('client_reference_id', 's392_' + digest);
     $('issued').value = key;
-    $('checkout').href = url.href;
+    $('saved').onchange = () => {
+      $('checkout').hidden = !$('saved').checked;
+      if ($('saved').checked) $('checkout').href = url.href;
+      else $('checkout').removeAttribute('href');
+    };
     $('issue').hidden = false;
   };
   $('copy').onclick = async () => {

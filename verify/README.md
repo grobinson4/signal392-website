@@ -1,10 +1,28 @@
-# Signal392 Verify · 0.4.2
+# Signal392 Verify · 0.4.3
 
 A local MCP server with read-only source connectors and CLI for snapshot parity and independent replay of the Signal392 Migration Lab. This evaluation release includes the runtime bundle. It requires Node.js 22.14 or later and includes the CSV and receipt runtime. SQL Server and PostgreSQL require a separate driver installation. Use approved synthetic or de-identified exports.
 
 ## New in 0.4
 
-Open [the portable dashboard](dashboard/offline.html) in a browser and import the JSONL file printed by the demo below. The [release and billing guide](MARKETPLACE.md) covers signature verification, subscriptions, the hosted service and CI deployment gates. The hosted dashboard uses Stripe sandbox checkout at $29 USD monthly. No live charges are enabled.
+Open [the portable dashboard](dashboard/offline.html) in a browser and import the JSONL file printed by the demo below. The [release and billing guide](MARKETPLACE.md) covers signature verification, subscriptions, the hosted service and CI deployment gates. The [hosted dashboard](https://grobinson4.github.io/signal392-website/verify/dashboard/) offers a live $29 USD monthly subscription. Local CSV comparison is free.
+
+## Use Pro in Claude Code
+
+Choose Subscription on the hosted dashboard, generate and save your key, then subscribe. Always start from the dashboard so Stripe receives the matching key hash. Allow a few minutes for activation. Keep your key in a password manager. For billing or lost-key help, contact gary@signal392.com with your invoice number. Never send a key or card details.
+
+After registering the local server below, set SIGNAL392_VERIFY_LICENSE through a secret manager in the session launching Claude Code. On Windows with PowerShell 7 you can enter it without echoing the key or storing it in shell history.
+
+```powershell
+$env:SIGNAL392_VERIFY_LICENSE = Read-Host "Verify Pro key" -MaskInput
+try {
+  node .\verify\plugin\verify.cjs subscription
+  if ($LASTEXITCODE -eq 0) { claude }
+} finally {
+  Remove-Item Env:SIGNAL392_VERIFY_LICENSE
+}
+```
+
+Ask Claude to run verify_suite on the two example pairs with id as the key. Use a trusted workspace. Processes in that session may inherit the key.
 
 ## Database checks
 
@@ -74,7 +92,7 @@ The initial migration scenario produces NO-GO with five failures. After correcti
 - Export consistent, immutable snapshots separately. Maximum 2 MiB per file, 50,000 data rows, 128 columns, 250,000 cells. UTF-8 CSV uses comma separators, one header row, a 65,536 parser record limit and exact string values. JSON uses a nonempty array of uniform flat objects with scalar values. Numeric lexemes are significant, including trailing zeros. Null or blank keys, ambiguous headers, nested values and malformed records fail validation.
 - Column order and row order do not matter. Schema match means equal field names only. The small compare_snapshots tool has no tolerances or database access. Use reconcile_migration for these capabilities. Duplicate counts are excess occurrences. Missing/extra counts use distinct keys. Changed rows count mismatched shared keys and are unavailable if headers differ or duplicates exist.
 - The server never writes to input files. Keep the folder private and immutable during runs. The MCP client can see arguments, aggregate findings and hashes, and may send them to its model provider. Other client tools have independent permissions. Do not assume this server sandboxes the client.
-- replay_lab_receipt takes a receipt basename. verify_suite takes pairs of 1–10 comparison requests and requires online Pro validation. The license and a random challenge are sent to the Verify service. This build accepts only signed sandbox entitlements from the configured Verify service.
+- replay_lab_receipt takes a receipt basename. verify_suite takes pairs of 1–10 comparison requests and requires online Pro validation. The license and a random challenge are sent to the Verify service. This build accepts only signed live entitlements from the configured Verify service.
 
 ## Maintenance and release
 

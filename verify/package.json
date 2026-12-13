@@ -1,6 +1,6 @@
 {
   "name": "signal392-verify",
-  "version": "0.4.2",
+  "version": "0.4.3",
   "description": "Local snapshot reconciliation and Signal392 Migration Lab replay",
   "scripts": {
     "test": "node --test test/*.mjs ../tests/migration-lab.test.mjs",
