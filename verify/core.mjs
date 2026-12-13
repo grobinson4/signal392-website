@@ -121,7 +121,7 @@ export function compare(read, {source,target,keys}) {
     else if (right.values.get(id) !== digest) changed++;
   }
   const extra = right.values.size - left.values.size + missing;
-  return { version:'verify/0.4.2', result:comparable && !missing && !extra && !changed ? 'MATCH':'BLOCK',
+  return { version:'verify/0.4.3', result:comparable && !missing && !extra && !changed ? 'MATCH':'BLOCK',
     schemaMatch, sourceRows:left.count, targetRows:right.count, duplicateSource:left.duplicates,
     duplicateTarget:right.duplicates, missingKeys:missing, extraKeys:extra, changedRows:comparable ? changed:null,
     sourceSha256:a.sha256, targetSha256:b.sha256, keysSha256:hash(JSON.stringify(keys)) };

@@ -1,10 +1,10 @@
 # Shipping Signal392 Verify 0.4
 
-## Stripe sandbox 0.4.2
+## Live subscriptions in 0.4.3
 
-The [dashboard](https://grobinson4.github.io/signal392-website/verify/dashboard/) serves the connected sandbox. Select Subscription, then Prepare test checkout. Save the generated key in a password manager before opening the Stripe link. Only a SHA-256 hash is bound to the checkout. Closing the dialog clears the key. Use Stripe test data only. The hosted portal handles payment updates and cancellation. The offline viewer has no billing controls.
+Use the [Verify dashboard](https://grobinson4.github.io/signal392-website/verify/dashboard/) to generate a license before checkout. Save it in a password manager. A SHA-256 hash connects the payment to the license. Never share the checkout URL or publish a raw Stripe link. A direct payment without this binding requires manual support.
 
-The checkout price is $29 USD per month. No production payments are enabled. The code in stripe/index.ts runs in a dedicated Supabase project. The local billing.mjs implementation is retained for compatibility testing and refuses Stripe offers.
+Verify Pro costs $29 USD per month and renews automatically. Use Manage billing and cancellation to update payment details, access invoices or cancel at period end. Contact gary@signal392.com for assistance. The offline viewer has no billing controls.
 
 Open dashboard/offline.html directly for a self-contained report viewer or serve the repository and open /verify/dashboard/ for subscription controls. Import up to 20 distinct Verify reconciliation JSONL reports totaling 20 MiB. The dashboard extracts counts, field names and shortened tokens in tab memory. It does not upload reports. Summary exports omit raw keys, values and filenames. Dashboard parsing checks internal consistency. It cannot prove provenance. Clear reports before sharing your screen.
 
@@ -22,7 +22,7 @@ From verify/ run:
 node release.mjs verify 276af61df806e671a04c9fc4c4c51f912a6803351e5588a2e18528ac78207832
 ```
 
-The 0.4.2 release key is provisioned in Supabase Vault. The retired 0.4.0 evaluation pin cannot verify this version. This authenticates a file set relative to that pin. It does not certify the legal identity of the publisher. The detached signature covers release/manifest.json, including the version and SHA-256 inventory of plugin/, dashboard/, billing and CI runtime files, offer and package manifests. Source files outside that inventory, the ZIP wrapper and installed node_modules fall outside its scope. Use an independently controlled checkout for verification before running downloaded code. A verifier or pin replaced alongside a compromised binary cannot protect the user.
+The 0.4.3 release key is provisioned in Supabase Vault. The retired 0.4.0 evaluation pin cannot verify this version. This authenticates a file set relative to that pin. It does not certify the legal identity of the publisher. The detached signature covers release/manifest.json, including the version and SHA-256 inventory of plugin/, dashboard/, billing and CI runtime files, offer and package manifests. Source files outside that inventory, the ZIP wrapper and installed node_modules fall outside its scope. Use an independently controlled checkout for verification before running downloaded code. A verifier or pin replaced alongside a compromised binary cannot protect the user.
 
 For an independent OpenSSL check on Linux:
 
@@ -36,13 +36,15 @@ Compare the fingerprint first, then check each inventory hash before installatio
 
 ## Subscription setup
 
-The hosted service verifies Stripe sandbox webhook signatures over the original request body and rejects events outside a five-minute tolerance. Duplicate events are ignored. A paid checkout on the configured payment link binds the license hash. An approved price and active subscription are also required. The sandbox testing path can provide the same hash in subscription metadata. An immediate cancellation permanently revokes the subscription. Cancellation at period end leaves access until expiry. Use a fresh license for a later purchase.
+The hosted service verifies Stripe live webhook signatures over the original request body and rejects events outside a five-minute tolerance. Duplicate events are ignored. A paid checkout on the configured payment link binds the license hash. An approved price and active subscription are also required. Production requires a paid checkout for the configured link. An immediate cancellation permanently revokes the subscription. Cancellation at period end leaves access until expiry. Use a fresh license for a later purchase.
 
 The dashboard sends a random challenge and a bearer key to the service only when checking a subscription. Set SIGNAL392_VERIFY_LICENSE in the client process from a secret manager. Restart Claude Code after changing the environment. Never include the key in tool arguments or URLs.
 
 The public endpoint checks licenses itself, without a Supabase user session. Webhooks authenticate with Stripe signatures. The private database schema is inaccessible to browser roles. The release, production entitlement, sandbox entitlement and webhook secrets are held in the dedicated Verify project. Do not copy the service to another project without provisioning its own keys and webhook.
 
-Before live rollout, isolate live credentials from the sandbox runtime, configure actual live price and webhook identifiers, reconcile missed events with provider state, implement refund and dispute handling, confirm tax and support settings, and run a hosted checkout acceptance test. This release rejects live events.
+The verify-live function uses stripe/live/index.ts, the verify_live schema and separate Vault secrets. The original verify function is for sandbox testing only. Deploy stripe/live/schema.sql once. The settings row binds the approved link. Monitor Stripe delivery failures and reconcile missing events with invoice history. A full refund or open or lost dispute blocks the affected payment. A won dispute restores eligibility subject to other checks.
+
+For missing or lost keys, verify the customer's control of the billing email and confirm the invoice against Stripe before rebinding a new dashboard-generated SHA-256 hash to the correct subscription. Never authorize a reset from an invoice number alone. Do not ask for the secret key. Record the support action and verify the old key is denied. No automatic key recovery is provided.
 
 ## Pro features
 

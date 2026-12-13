@@ -5,6 +5,7 @@ import { compare, filename, reader, replay, suite } from './core.mjs';
 import { configured } from './reconcile.mjs';
 import { createReadStream, readFileSync } from 'node:fs';
 import { createHash } from 'node:crypto';
+import archivedSandbox from './stripe/sandbox.json' with { type: 'json' };
 import { requirePro, verifyReceipt } from './license.mjs';
 
 const file = z.string().max(125).regex(filename);
@@ -53,7 +54,12 @@ async function start() {
       if (mode === 'stamp')
         result = await requirePro(process.env.SIGNAL392_VERIFY_LICENSE, undefined, fetch, digest);
       else {
-        const receipt = verifyReceipt(JSON.parse(readFileSync(args[1], 'utf8')));
+        const proof = JSON.parse(readFileSync(args[1], 'utf8'));
+        // Historical sandbox receipts can be checked offline only.
+        const receipt = verifyReceipt(
+          proof,
+          JSON.parse(proof.payload).test === true ? archivedSandbox : undefined,
+        );
         if (receipt.reportHash !== digest) throw Error('LICENSE_REJECTED');
         result = { digest, issued: receipt.issued, test: receipt.test, signatureValid: true };
       }
@@ -77,7 +83,7 @@ async function start() {
     if (result.result === 'BLOCK' || (result.gate && result.gate !== 'GO')) process.exitCode = 1;
     return;
   }
-  const server = new McpServer({ name: 'signal392-verify', version: '0.4.2' });
+  const server = new McpServer({ name: 'signal392-verify', version: '0.4.3' });
   function register(name, description, inputSchema, execute, openWorldHint = false) {
     server.registerTool(
       name,

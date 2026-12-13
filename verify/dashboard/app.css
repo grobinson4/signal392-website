@@ -417,3 +417,9 @@ input {
     font-size: 14px;
   }
 }
+#saved {
+  width: auto;
+  margin: 0 6px 0 0;
+  vertical-align: middle;
+}
+#checkout[hidden] { display: none; }

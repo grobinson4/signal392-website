@@ -37,15 +37,16 @@
 <h2>Verify Pro</h2><p>Run up to ten comparisons in one request and get signed receipts for report digests.</p>
 <p id="availability"></p>
 <div id="manage" hidden>
-<p><button class="primary" id="prepare">Prepare test checkout</button></p>
+<p><button class="primary" id="prepare">Generate license key</button></p>
 <section id="issue" hidden>
-<p>Save this sandbox license before checkout. It cannot be recovered from Stripe. The checkout link includes only its hash.</p>
-<label for="issued">Your new sandbox key</label><input readonly type="password" id="issued" autocomplete="off">
+<p>Save this key in your password manager. You will need it for Claude Code. Stripe cannot recover it. Never share your key or checkout link.</p>
+<label for="issued">Your new Pro key</label><input readonly type="password" id="issued" autocomplete="off">
 <button id="copy">Copy key</button> <button id="reveal">Show key</button>
-<p><a id="checkout" target="_blank" rel="noopener noreferrer">Continue to Stripe test checkout ↗</a></p>
+<p><label><input type="checkbox" id="saved"> I saved my key and understand this is a recurring $29 monthly subscription.</label></p>
+<p><a hidden id="checkout" target="_blank" rel="noopener noreferrer">Subscribe for $29/month on Stripe ↗</a></p>
 </section>
 <p><a id="portal" target="_blank" rel="noopener noreferrer">Manage billing and cancellation ↗</a></p>
 <label for="license">Check your license</label><input type="password" id="license" autocomplete="off" maxlength="256"><button class="primary" id="check">Check subscription</button>
-<p class="fine">Only your license key and a random challenge are sent to the billing service. The key is cleared after use.</p></div>
+<p class="fine">Allow a few minutes for activation. If you lose your key, contact gary@signal392.com with your invoice number. Never email your key. The key is cleared after checking.</p></div>
 <p role="status" id="status"></p><a href="../../#contact">Contact Signal392</a></dialog>
 </body></html>
