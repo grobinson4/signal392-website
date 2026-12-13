@@ -3,6 +3,15 @@ import offer from './offer.json' with { type: 'json' };
 
 export const digest = (data) => createHash('sha256').update(data).digest('hex');
 export function configuredOffer(o) {
+  if (o.provider === 'stripe')
+    return (
+      o.storeId === 'stripe-sandbox' &&
+      o.testMode === true &&
+      /^prod_[a-zA-Z0-9]+$/.test(o.productId) &&
+      /^price_[a-zA-Z0-9]+$/.test(o.variantId) &&
+      o.serviceOrigin === 'https://pbqhfqnolomcdloreqjv.supabase.co/functions/v1/verify' &&
+      !!o.publicKey
+    );
   return (
     [o.storeId, o.productId, o.variantId].every((v) => Number.isSafeInteger(v) && v > 0) &&
     typeof o.testMode === 'boolean' &&

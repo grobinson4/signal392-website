@@ -73,6 +73,7 @@ export async function subscription(key, product, token, request = fetch) {
 
 export function billingServer({ product = offer, token, privateKey, origin, request = fetch }) {
   if (
+    product.provider === 'stripe' ||
     !configuredOffer(product) ||
     !token ||
     !/^https:\/\/[a-zA-Z0-9.-]+$/.test(origin) ||

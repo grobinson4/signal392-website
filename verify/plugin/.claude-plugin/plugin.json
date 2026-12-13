@@ -1,11 +1,13 @@
 {
   "name": "signal392-verify",
-  "version": "0.4.0",
+  "version": "0.4.1",
   "description": "Stream configured SQL Server, PostgreSQL and CSV snapshots, check money and references, and replay Lab evidence.",
   "author": {
     "name": "Signal392 Technologies LLC"
   },
   "network": {
-    "hosts": []
+    "hosts": [
+      "pbqhfqnolomcdloreqjv.supabase.co"
+    ]
   }
 }

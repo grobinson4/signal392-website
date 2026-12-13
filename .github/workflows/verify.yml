@@ -17,7 +17,7 @@ jobs:
       run:
         working-directory: verify
     env:
-      VERIFY_RELEASE_PIN: ${{ vars.VERIFY_RELEASE_PIN || 'e4e99817fac01db37a8e3465be57ec8759087279080e9f03efcfc613d3f32871' }}
+      VERIFY_RELEASE_PIN: ${{ vars.VERIFY_RELEASE_PIN || '276af61df806e671a04c9fc4c4c51f912a6803351e5588a2e18528ac78207832' }}
     steps:
       - uses: actions/checkout@v4
         with:
