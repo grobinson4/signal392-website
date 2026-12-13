@@ -1,3 +1,6 @@
+import { acceptance } from '../usage/acceptance.mjs';
+import { dispatch, reconcile, stripeTest } from '../usage/meter.mjs';
+import { sample } from '../usage/sample.mjs';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { generateKeyPairSync, randomUUID, verify } from 'node:crypto';
@@ -241,6 +244,211 @@ test('pilot billing in isolated PostgreSQL', { skip: !port }, async (t) => {
       assert.equal((await api.read(rotated.token, r.operation)).state, 'failed');
     },
   );
+  await migration('meter-up');
+  await t.test(
+    'M3 synthetic CSV, lost response, Stripe timeout, one reconciled draft fixture',
+    async () => {
+      const customer = 'cus_M3';
+      const evidence = await sample(db, customer, { privateKey, publicKey });
+      assert.equal(evidence.result, 'BLOCK');
+      const requests = [];
+      const send = async (url, params) => {
+        assert.equal(url, 'https://api.stripe.com/v1/billing/meter_events');
+        const body = Object.fromEntries(params.body);
+        assert.equal(params.headers['Idempotency-Key'], evidence.identifier);
+        assert.equal(body.identifier, evidence.identifier);
+        assert.deepEqual(Object.keys(body).sort(), [
+          'event_name',
+          'identifier',
+          'payload[stripe_customer_id]',
+          'payload[value]',
+          'timestamp',
+        ]);
+        requests.push(body);
+        if (requests.length === 1) throw Error('response lost');
+        return Response.json({
+          ...body,
+          livemode: false,
+          payload: { stripe_customer_id: customer, value: '1' },
+        });
+      };
+      const publish = stripeTest('sk_test_fixture', send);
+      assert.equal(await dispatch(db, publish, customer), 'queued');
+      await db`update verify_usage.meter_outbox set due=now() where customer=${customer}`;
+      const results = await Promise.all(
+        Array.from({ length: 8 }, () => dispatch(db, publish, customer)),
+      );
+      assert.equal(results.filter((x) => x === 'accepted').length, 1);
+      assert.equal(requests.length, 2);
+      assert.deepEqual(requests[0], requests[1]);
+      const subscription = 'sub_fixture',
+        meter = 'mtr_fixture',
+        price = 'price_fixture';
+      const summary = { data: [{ meter, livemode: false, aggregated_value: 1 }], has_more: false };
+      const invoice = {
+        id: 'in_fixture',
+        customer,
+        status: 'draft',
+        currency: 'usd',
+        subtotal: 50,
+        livemode: false,
+        parent: { subscription_details: { subscription } },
+        lines: {
+          has_more: false,
+          data: [{ quantity: 1, amount: 50, pricing: { price_details: { price } } }],
+        },
+      };
+      const input = { customer, subscription, price, meter, summary, invoice };
+      const totals = await reconcile(db, input);
+      t.diagnostic(JSON.stringify({ source: 'local fixture', ...evidence, ...totals }));
+      for (const diff of [
+        { subtotal: 100 },
+        { livemode: true },
+        { customer: 'cus_wrong' },
+        { status: 'paid' },
+        { id: 'in_upcoming_42' },
+      ])
+        await assert.rejects(
+          reconcile(db, { ...input, invoice: { ...invoice, ...diff } }),
+          /M3_NOT_RECONCILED/,
+        );
+      await assert.rejects(
+        reconcile(db, { ...input, summary: { ...summary, data: [] } }),
+        /M3_NOT_RECONCILED/,
+      );
+    },
+  );
+  await t.test(
+    'M3 no event for Pro, direct, failed work or reservations and atomic insert failure',
+    async () => {
+      for (const route of ['pro', 'direct', 'metered']) {
+        const a = await setup(route),
+          r = request();
+        await api.reserve(a.token, r);
+        if (route === 'direct') {
+          await work(a.account, r.operation, 'attempt', 'sim_m3');
+          await work(a.account, r.operation, 'paid', 'sim_m3');
+        } else await work(a.account, r.operation, route === 'pro' ? 'complete' : 'failed');
+      }
+      const a = await setup(),
+        r = request();
+      await api.reserve(a.token, r);
+      await db`update verify_usage.operations set version='unmapped' where operation=${r.operation}`;
+      await assert.rejects(work(a.account, r.operation, 'complete'), /unmapped/);
+      assert.equal((await api.read(a.token, r.operation)).state, 'reserved');
+      assert.equal((await db`select count(*)::int as n from verify_usage.meter_outbox`)[0].n, 1);
+    },
+  );
+  await t.test('M3 expired retries and permanent rejection require manual review', async () => {
+    assert.throws(() => stripeTest('sk_live_rejected'), /SANDBOX_KEY_REQUIRED/);
+    for (const customer of ['cus_Stale', 'cus_Invalid']) {
+      await sample(db, customer, { privateKey, publicKey });
+      if (customer === 'cus_Stale')
+        await db`update verify_usage.meter_outbox set issued=issued-86400 where customer=${customer}`;
+      let called = 0;
+      const transport = stripeTest('sk_test_fixture', async () => {
+        called++;
+        return new Response(null, { status: 400 });
+      });
+      assert.equal(await dispatch(db, transport, customer), 'review');
+      assert.equal(called, customer === 'cus_Stale' ? 0 : 1);
+      assert.equal(await dispatch(db, transport, customer), 'idle');
+    }
+    // Remove only synthetic rejected fixtures before exercising guarded teardown.
+    await db`delete from verify_usage.meter_outbox where state='review'`;
+  });
+  await t.test(
+    'M3 sandbox runner with asynchronous provider fixtures and repeat invocation',
+    async () => {
+      let posted = 0,
+        reads = 0,
+        advanced = false;
+      const product = 'prod_VnjfaANjfiHb1a';
+      const api = async (path, body, key) => {
+        if (body) assert.ok(key);
+        const base = { livemode: false };
+        if (path.startsWith('/v1/products/'))
+          return { ...base, id: product, active: true, metadata: { pilot: 'verify_m3' } };
+        if (path.includes('?limit=') || path.startsWith('/v1/prices?'))
+          return { data: [], has_more: false };
+        if (path === '/v1/billing/meters')
+          return {
+            ...base,
+            id: 'mtr_fixture',
+            status: 'active',
+            default_aggregation: { formula: 'sum' },
+            customer_mapping: { event_payload_key: 'stripe_customer_id' },
+            value_settings: { event_payload_key: 'value' },
+          };
+        if (path === '/v1/prices')
+          return {
+            ...base,
+            id: 'price_test',
+            product,
+            active: true,
+            unit_amount: 50,
+            currency: 'usd',
+            recurring: {
+              meter: 'mtr_fixture',
+              usage_type: 'metered',
+              interval: 'month',
+              interval_count: 1,
+            },
+          };
+        if (path === '/v1/test_helpers/test_clocks') return { id: 'clock_test' };
+        if (path === '/v1/customers')
+          return { ...base, id: 'cus_Clock', test_clock: body.test_clock };
+        if (path === '/v1/subscriptions')
+          return {
+            ...base,
+            id: 'sub_test',
+            customer: body.customer,
+            status: 'active',
+            items: { data: [{ current_period_end: 2000000000 }] },
+          };
+        if (path === '/v1/billing/meter_events') {
+          posted++;
+          return { ...base, ...body, payload: { stripe_customer_id: 'cus_Clock', value: '1' } };
+        }
+        if (path.includes('/event_summaries?'))
+          return {
+            has_more: false,
+            data: reads++ ? [{ ...base, meter: 'mtr_fixture', aggregated_value: 1 }] : [],
+          };
+        if (path.endsWith('/advance')) {
+          advanced = true;
+          return {};
+        }
+        if (path.endsWith('/clock_test'))
+          return { status: 'ready', frozen_time: advanced ? 2000000030 : 1 };
+        if (path.startsWith('/v1/invoices?') && advanced)
+          return {
+            has_more: false,
+            data: [
+              {
+                ...base,
+                id: 'in_clock',
+                customer: 'cus_Clock',
+                status: 'draft',
+                currency: 'usd',
+                subtotal: 50,
+                subscription: 'sub_test',
+                lines: {
+                  has_more: false,
+                  data: [{ price: { id: 'price_test' }, quantity: 1, amount: 50 }],
+                },
+              },
+            ],
+          };
+        throw Error(path);
+      };
+      const first = await acceptance(db, api, async () => {});
+      assert.equal(first.invoiceCents, 50);
+      assert.deepEqual(await acceptance(db, api, async () => {}), first);
+      assert.equal(posted, 1);
+    },
+  );
+  await migration('meter-down');
   await migration('down');
   await migration('up');
   await migration('down');
