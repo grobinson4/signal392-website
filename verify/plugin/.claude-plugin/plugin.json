@@ -1,0 +1,13 @@
+{
+  "name": "signal392-verify",
+  "version": "0.1.0",
+  "description": "Reconcile local snapshots and replay Migration Lab evidence.",
+  "author": {
+    "name": "Signal392 Technologies LLC"
+  },
+  "network": {
+    "hosts": [
+      "api.lemonsqueezy.com"
+    ]
+  }
+}

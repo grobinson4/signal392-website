@@ -1,0 +1,16 @@
+{
+  "name": "signal392",
+  "owner": {
+    "name": "Signal392 Technologies LLC"
+  },
+  "plugins": [
+    {
+      "name": "signal392-verify",
+      "source": "./verify/plugin",
+      "description": "Compare local snapshots and replay Migration Lab evidence."
+    }
+  ],
+  "metadata": {
+    "description": "Local engineering tools from Signal392 Technologies."
+  }
+}

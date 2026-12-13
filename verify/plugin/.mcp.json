@@ -1,0 +1,1 @@
+{"signal392-verify":{"command":"node","args":["${CLAUDE_PLUGIN_ROOT}/verify.cjs"]}}
