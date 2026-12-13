@@ -1,26 +1,28 @@
 # Shipping Signal392 Verify 0.4
 
-## Evaluation release
+## Stripe sandbox 0.4.1
 
-The GitHub repository hosts a Claude Code marketplace and a static dashboard. This evaluation build has no checkout, store IDs, entitlement service or production signing credentials configured. Local checks remain available. Pro requests fail before reading snapshots or sending a license. Review the evaluation license before issuing commercial terms.
+The [dashboard](https://grobinson4.github.io/signal392-website/verify/dashboard/) serves the connected sandbox. Select Subscription, then Prepare test checkout. Save the generated key in a password manager before opening the Stripe link. Only a SHA-256 hash is bound to the checkout. Closing the dialog clears the key. Use Stripe test data only. The hosted portal handles payment updates and cancellation. The offline viewer has no billing controls.
+
+The checkout price is $29 USD per month. No production payments are enabled. The code in stripe/index.ts runs in a dedicated Supabase project. The local billing.mjs implementation is retained for compatibility testing and refuses Stripe offers.
 
 Open dashboard/offline.html directly for a self-contained report viewer or serve the repository and open /verify/dashboard/ for subscription controls. Import up to 20 distinct Verify reconciliation JSONL reports totaling 20 MiB. The dashboard extracts counts, field names and shortened tokens in tab memory. It does not upload reports. Summary exports omit raw keys, values and filenames. Dashboard parsing checks internal consistency. It cannot prove provenance. Clear reports before sharing your screen.
 
 ## Check release integrity
 
-Use an independently trusted copy of the verifier and pin the SHA-256 fingerprint of the Ed25519 public key in SPKI DER form. The evaluation fingerprint is:
+Use an independently trusted copy of the verifier and pin the SHA-256 fingerprint of the Ed25519 public key in SPKI DER form. The pinned release fingerprint is:
 
 ```
-e4e99817fac01db37a8e3465be57ec8759087279080e9f03efcfc613d3f32871
+276af61df806e671a04c9fc4c4c51f912a6803351e5588a2e18528ac78207832
 ```
 
 From verify/ run:
 
 ```sh
-node release.mjs verify e4e99817fac01db37a8e3465be57ec8759087279080e9f03efcfc613d3f32871
+node release.mjs verify 276af61df806e671a04c9fc4c4c51f912a6803351e5588a2e18528ac78207832
 ```
 
-The evaluation signing key was generated in memory and discarded. This authenticates a file set relative to that pin. It does not certify the legal identity of the publisher. The detached signature covers release/manifest.json, including the version and SHA-256 inventory of plugin/, dashboard/, billing and CI runtime files, offer and package manifests. Source files outside that inventory, the ZIP wrapper and installed node_modules fall outside its scope. Use an independently controlled checkout for verification before running downloaded code. A verifier or pin replaced alongside a compromised binary cannot protect the user.
+The 0.4.1 release key is provisioned in Supabase Vault. The retired 0.4.0 evaluation pin cannot verify this version. This authenticates a file set relative to that pin. It does not certify the legal identity of the publisher. The detached signature covers release/manifest.json, including the version and SHA-256 inventory of plugin/, dashboard/, billing and CI runtime files, offer and package manifests. Source files outside that inventory, the ZIP wrapper and installed node_modules fall outside its scope. Use an independently controlled checkout for verification before running downloaded code. A verifier or pin replaced alongside a compromised binary cannot protect the user.
 
 For an independent OpenSSL check on Linux:
 
@@ -30,17 +32,17 @@ openssl base64 -d -A -in release/manifest.sig -out /tmp/verify-manifest.sig
 openssl pkeyutl -verify -pubin -inkey release/public.pem -rawin -in release/manifest.json -sigfile /tmp/verify-manifest.sig
 ```
 
-Compare the fingerprint first, then check each inventory hash before installation. For future versions, use a dedicated organization-controlled Ed25519 release key. Keep it outside the repository and separate from the billing key. Build on a protected runner, set VERIFY_RELEASE_KEY_FILE to the absolute path of the protected PEM, run npm run release:sign, and verify using the fingerprint issued by the release owner. Set VERIFY_RELEASE_PIN in protected repository variables and consumer environments before rollout. Preserve the trusted pin for previous versions during rollback.
+Compare the fingerprint first, then check each inventory hash before installation. The repository uses a release-specific private signing operation in the Verify database. Only an authorized operator should submit the manifest bytes. Validate the result against the pinned key. Never copy a private key to the repository or runner. Production entitlement and sandbox entitlement keys are separate from the release key. The production entitlement key is reserved for a future live deployment.
 
 ## Subscription setup
 
-1. Create a Lemon Squeezy recurring test variant with license key generation enabled and no required device activation. Configure customer portal features for payment updates, invoices and cancellation. Use the ordinary store billing URL that prompts for customer authentication. Never embed a customer-specific signed portal URL.
-2. Provision a separate Ed25519 entitlement signing key. Set offer.json fields storeId, productId and variantId to positive numeric IDs. Keep testMode true. Set checkoutUrl to the hosted Lemon Squeezy checkout and portalUrl to the store billing link. Set serviceOrigin to a dedicated HTTPS origin without a trailing slash. Set publicKey to the entitlement SPKI PEM string, including escaped newlines. Add the service hostname to plugin/.claude-plugin/plugin.json under network.hosts.
-3. Deploy billing.mjs and license.mjs with the matching public offer.json on a private Node 22.14+ service host. Set LEMONSQUEEZY_API_KEY, VERIFY_ENTITLEMENT_KEY_FILE and VERIFY_DASHBOARD_ORIGIN (the exact HTTPS origin without path). Run npm run billing or node billing.mjs. The process listens on loopback, PORT defaults to 8787. Expose POST and OPTIONS /v1/entitlement through a TLS reverse proxy with request limits, abuse controls, no caching and redacted logs. Never serve credentials through GitHub Pages. The public dashboard can run on the static site.
-4. Run npm ci --ignore-scripts and npm run build, sign the updated release, then deploy matching versions. Set SIGNAL392_VERIFY_LICENSE through the customer's secret manager. Start Claude Code from that environment. Do not paste licenses into prompts, repository config, logs or CLI arguments.
-5. Exercise a sandbox purchase, status check, batch, signed digest, scheduled cancellation, expiry and refund with the real provider. Confirm the store disables refunded keys. Switch testMode to false and rotate provider credentials and offers only after payment, terms, support and privacy review. Rebuild and re-sign.
+The hosted service verifies Stripe sandbox webhook signatures over the original request body and rejects events outside a five-minute tolerance. Duplicate events are ignored. A paid checkout on the configured payment link binds the license hash. An approved price and active subscription are also required. The sandbox testing path can provide the same hash in subscription metadata. An immediate cancellation permanently revokes the subscription. Cancellation at period end leaves access until expiry. Use a fresh license for a later purchase.
 
-The service checks license validity and looks up the subscription by order item on each operation. Store, product, variant, customer, order, order item and environment must agree. Access is allowed for active subscriptions through renewal, trials through trial end and cancellations through their paid end. Expired, paused, past-due, ambiguous and unavailable subscriptions fail closed. This design uses direct provider lookups instead of a local subscription database. Account management is hosted by the provider.
+The dashboard sends a random challenge and a bearer key to the service only when checking a subscription. Set SIGNAL392_VERIFY_LICENSE in the client process from a secret manager. Restart Claude Code after changing the environment. Never include the key in tool arguments or URLs.
+
+The public endpoint checks licenses itself, without a Supabase user session. Webhooks authenticate with Stripe signatures. The private database schema is inaccessible to browser roles. The release, production entitlement, sandbox entitlement and webhook secrets are held in the dedicated Verify project. Do not copy the service to another project without provisioning its own keys and webhook.
+
+Before live rollout, isolate live credentials from the sandbox runtime, configure actual live price and webhook identifiers, reconcile missed events with provider state, implement refund and dispute handling, confirm tax and support settings, and run a hosted checkout acceptance test. This release rejects live events.
 
 ## Pro features
 
@@ -60,7 +62,6 @@ For an application deployment, pin the trusted verifier and configure VERIFY_REL
 
 ## Provider references
 
-- [Validate license](https://docs.lemonsqueezy.com/api/license-api/validate-license-key)
-- [Subscription filters](https://docs.lemonsqueezy.com/api/subscriptions/list-all-subscriptions)
-- [Subscription lifecycle](https://docs.lemonsqueezy.com/api/subscriptions/the-subscription-object)
-- [Hosted customer portal](https://docs.lemonsqueezy.com/help/online-store/customer-portal)
+- [Payment Link parameters](https://docs.stripe.com/payment-links/url-parameters)
+- [Stripe subscription events](https://docs.stripe.com/billing/subscriptions/webhooks)
+- [Webhook signature checks](https://docs.stripe.com/webhooks/signature)

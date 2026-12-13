@@ -58,7 +58,7 @@ export async function reconcile(raw, directory, signal) {
       save.run(entries, cipher.seal('report:' + entries, JSON.stringify(record)));
     };
     const summary = {
-      version: '0.4.0',
+      version: '0.4.1',
       assurance: { scratch: 'AES-256-GCM', watermark: 'not-applicable', databases: {} },
       runId: id,
       policySha256: sha(JSON.stringify(p)),

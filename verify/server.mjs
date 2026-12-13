@@ -72,7 +72,7 @@ async function start() {
     if (result.result === 'BLOCK' || (result.gate && result.gate !== 'GO')) process.exitCode = 1;
     return;
   }
-  const server = new McpServer({ name: 'signal392-verify', version: '0.4.0' });
+  const server = new McpServer({ name: 'signal392-verify', version: '0.4.1' });
   function register(name, description, inputSchema, execute, openWorldHint = false) {
     server.registerTool(
       name,

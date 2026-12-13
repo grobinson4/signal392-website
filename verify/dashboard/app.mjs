@@ -209,24 +209,60 @@ show(examples(), 'Sample data');
 $('billing').onclick = () => $('account').showModal();
 $('account').onclose = () => {
   $('license').value = '';
+  $('issued').value = '';
+  $('issued').type = 'password';
+  $('issue').hidden = true;
+  $('reveal').textContent = 'Show key';
+  $('checkout').removeAttribute('href');
+  $('prepare').disabled = false;
   $('status').textContent = '';
 };
 $('availability').textContent = 'Evaluation release. Online subscriptions are not enabled.';
 async function billing() {
   const o = await (await fetch('../offer.json', { cache: 'no-store' })).json();
-  if (!o.publicKey || !/^https:\/\/[a-z0-9.-]+$/i.test(o.serviceOrigin)) return;
-  for (const [el, url] of [
-    ['checkout', o.checkoutUrl],
-    ['portal', o.portalUrl],
-  ]) {
-    const link = new URL(url);
-    if (link.protocol !== 'https:' || !link.hostname.endsWith('.lemonsqueezy.com')) return;
-    $(el).href = link.href;
-  }
-  $('availability').textContent = o.testMode
-    ? 'Test store · No live purchases'
-    : 'Manage your subscription in the hosted customer portal.';
+  if (
+    o.provider !== 'stripe' ||
+    o.testMode !== true ||
+    !o.publicKey ||
+    o.serviceOrigin !== 'https://pbqhfqnolomcdloreqjv.supabase.co/functions/v1/verify'
+  )
+    return;
+  if (
+    !o.checkoutUrl.startsWith('https://buy.stripe.com/test_') ||
+    !o.portalUrl.startsWith('https://billing.stripe.com/p/login/test_')
+  )
+    return;
+  $('portal').href = o.portalUrl;
+  $('availability').textContent =
+    'Stripe sandbox · $29 USD per month · No real charges. Use test payment details only.';
   $('manage').hidden = false;
+  $('prepare').onclick = async () => {
+    $('prepare').disabled = true;
+    const hex = (bytes) => Array.from(bytes, (b) => b.toString(16).padStart(2, '0')).join('');
+    const key = 'svt_' + hex(crypto.getRandomValues(new Uint8Array(32)));
+    const digest = hex(
+      new Uint8Array(await crypto.subtle.digest('SHA-256', new TextEncoder().encode(key))),
+    );
+    if (!$('account').open) return;
+    const url = new URL(o.checkoutUrl);
+    url.searchParams.set('client_reference_id', 's392_' + digest);
+    $('issued').value = key;
+    $('checkout').href = url.href;
+    $('issue').hidden = false;
+  };
+  $('copy').onclick = async () => {
+    try {
+      await navigator.clipboard.writeText($('issued').value);
+      $('status').textContent = 'Key copied. Save it in your password manager.';
+    } catch {
+      $('status').textContent = 'Show and copy your key manually.';
+    }
+  };
+  $('reveal').onclick = () => {
+    const visible = $('issued').type === 'text';
+    $('issued').type = visible ? 'password' : 'text';
+    $('reveal').textContent = visible ? 'Show key' : 'Hide key';
+  };
   $('check').onclick = async () => {
     const key = $('license').value.trim();
     $('license').value = '';

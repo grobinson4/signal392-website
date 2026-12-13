@@ -1,10 +1,10 @@
-# Signal392 Verify · 0.4.0
+# Signal392 Verify · 0.4.1
 
 A local MCP server with read-only source connectors and CLI for snapshot parity and independent replay of the Signal392 Migration Lab. This evaluation release includes the runtime bundle. It requires Node.js 22.14 or later and includes the CSV and receipt runtime. SQL Server and PostgreSQL require a separate driver installation. Use approved synthetic or de-identified exports.
 
 ## New in 0.4
 
-Open [the portable dashboard](dashboard/offline.html) in a browser and import the JSONL file printed by the demo below. The [release and billing guide](MARKETPLACE.md) covers signature verification, subscriptions, the hosted service and CI deployment gates. The signed evaluation build has paid access disabled until configured.
+Open [the portable dashboard](dashboard/offline.html) in a browser and import the JSONL file printed by the demo below. The [release and billing guide](MARKETPLACE.md) covers signature verification, subscriptions, the hosted service and CI deployment gates. The hosted dashboard uses Stripe sandbox checkout at $29 USD monthly. No live charges are enabled.
 
 ## Database checks
 
@@ -74,7 +74,7 @@ The initial migration scenario produces NO-GO with five failures. After correcti
 - Export consistent, immutable snapshots separately. Maximum 2 MiB per file, 50,000 data rows, 128 columns, 250,000 cells. UTF-8 CSV uses comma separators, one header row, a 65,536 parser record limit and exact string values. JSON uses a nonempty array of uniform flat objects with scalar values. Numeric lexemes are significant, including trailing zeros. Null or blank keys, ambiguous headers, nested values and malformed records fail validation.
 - Column order and row order do not matter. Schema match means equal field names only. The small compare_snapshots tool has no tolerances or database access. Use reconcile_migration for these capabilities. Duplicate counts are excess occurrences. Missing/extra counts use distinct keys. Changed rows count mismatched shared keys and are unavailable if headers differ or duplicates exist.
 - The server never writes to input files. Keep the folder private and immutable during runs. The MCP client can see arguments, aggregate findings and hashes, and may send them to its model provider. Other client tools have independent permissions. Do not assume this server sandboxes the client.
-- replay_lab_receipt takes a receipt basename. verify_suite takes pairs of 1–10 comparison requests and requires online Pro validation. The license and a random challenge are sent to the Verify service. The evaluation bundle has no configured offer and blocks Pro before any request.
+- replay_lab_receipt takes a receipt basename. verify_suite takes pairs of 1–10 comparison requests and requires online Pro validation. The license and a random challenge are sent to the Verify service. This build accepts only signed sandbox entitlements from the configured Verify service.
 
 ## Maintenance and release
 

@@ -1,10 +1,11 @@
 {
-  "storeId": null,
-  "productId": null,
-  "variantId": null,
+  "provider": "stripe",
+  "storeId": "stripe-sandbox",
+  "productId": "prod_Vnhw6kcDnYy3GP",
+  "variantId": "price_1Um6WVPQ68ZP7LYSbrwxwRxx",
   "testMode": true,
-  "checkoutUrl": null,
-  "portalUrl": null,
-  "serviceOrigin": null,
-  "publicKey": null
+  "checkoutUrl": "https://buy.stripe.com/test_14A5kFc8f5P75Ia3iRdZ600",
+  "portalUrl": "https://billing.stripe.com/p/login/test_14A5kFc8f5P75Ia3iRdZ600",
+  "serviceOrigin": "https://pbqhfqnolomcdloreqjv.supabase.co/functions/v1/verify",
+  "publicKey": "-----BEGIN PUBLIC KEY-----\nMCowBQYDK2VwAyEApgB5EF2kqYW+Wof4YDT7NZkV6mOBd0YfmyYKJrzZI80=\n-----END PUBLIC KEY-----\n"
 }

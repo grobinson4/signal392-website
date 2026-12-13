@@ -1,0 +1,151 @@
+// Dedicated sandbox function. No production signing key or live-mode grant path.
+import postgres from 'npm:postgres@3.4.7';
+const sql = postgres(Deno.env.get('SUPABASE_DB_URL')!, {
+  prepare: false,
+  max: 2,
+  idle_timeout: 10,
+  connect_timeout: 6,
+});
+const price = 'price_1Um6WVPQ68ZP7LYSbrwxwRxx',
+  product = 'prod_Vnhw6kcDnYy3GP',
+  link = 'plink_1Um6WfPQ68ZP7LYStRF8hZJ8';
+const origin = 'https://grobinson4.github.io';
+const enc = new TextEncoder();
+const hex = (b: ArrayBuffer) =>
+  Array.from(new Uint8Array(b), (n) => n.toString(16).padStart(2, '0')).join('');
+const send = (status: number, value: unknown = {}) =>
+  Response.json(value, {
+    status,
+    headers: {
+      'cache-control': 'no-store',
+      'access-control-allow-origin': origin,
+      'access-control-allow-methods': 'POST, OPTIONS',
+      'access-control-allow-headers': 'authorization,content-type',
+      'x-content-type-options': 'nosniff',
+    },
+  });
+async function webhook(raw: string, signature: string) {
+  const pieces = signature.split(','),
+    ts = Number(pieces.find((p) => p.startsWith('t='))?.slice(2));
+  if (!Number.isSafeInteger(ts) || Math.abs(Date.now() / 1000 - ts) > 300) return send(400);
+  const [config] =
+    await sql`select decrypted_secret as secret from vault.decrypted_secrets where name='s392_stripe_test_webhook_v1'`;
+  const mac = await crypto.subtle.importKey(
+    'raw',
+    enc.encode(config.secret),
+    { name: 'HMAC', hash: 'SHA-256' },
+    false,
+    ['verify'],
+  );
+  let signed = false;
+  for (const s of pieces.filter((p) => /^v1=[0-9a-f]{64}$/.test(p))) {
+    const bytes = Uint8Array.from(s.slice(3).match(/../g)!, (x) => parseInt(x, 16));
+    if (await crypto.subtle.verify('HMAC', mac, bytes, enc.encode(ts + '.' + raw))) signed = true;
+  }
+  if (!signed) return send(400);
+  const event = JSON.parse(raw),
+    o = event.data.object,
+    kind = event.type,
+    at = event.created;
+  if (event.livemode !== false || o.livemode !== false || !Number.isSafeInteger(at)) return send(400);
+  const sub = kind.startsWith('customer.subscription.'),
+    checkout = kind.startsWith('checkout.session.');
+  const id = sub ? o.id : o.subscription || o.parent?.subscription_details?.subscription;
+  if (!/^sub_[a-zA-Z0-9]+$/.test(id) || !o.customer) return send(200);
+  if (checkout && (o.payment_link !== link || o.payment_status !== 'paid' || o.mode !== 'subscription'))
+    return send(200);
+  if (
+    sub &&
+    o.metadata?.product !== 'signal392_verify_pro' &&
+    o.items?.data?.[0]?.price?.id !== price &&
+    kind === 'customer.subscription.created'
+  )
+    return send(200);
+  const ref = checkout ? o.client_reference_id : sub ? o.metadata?.verify_license : null;
+  const hash = typeof ref === 'string' && /^s392_[a-f0-9]{64}$/.test(ref) ? ref.slice(5) : null;
+  const line = o.items?.data?.[0];
+  const ended = kind === 'customer.subscription.deleted' || o.status === 'canceled';
+  const approved =
+    line?.price?.id === price &&
+    line?.price?.product === product &&
+    o.items?.data?.length === 1 &&
+    line?.quantity === 1;
+  const expires = Math.min(
+    line?.current_period_end || o.current_period_end || 0,
+    o.cancel_at || Number.MAX_SAFE_INTEGER,
+  );
+  await sql.begin(async (tx) => {
+    const inserted =
+      await tx`insert into verify_private.stripe_events(id,kind,created) values(${event.id},${kind},${at}) on conflict do nothing returning id`;
+    if (!inserted.length) return;
+    await tx`insert into verify_private.subscriptions(subscription_id,customer_id) values(${id},${o.customer}) on conflict do nothing`;
+    const [current] =
+      await tx`select customer_id,license_hash from verify_private.subscriptions where subscription_id=${id} for update`;
+    if (current.customer_id !== o.customer) return;
+    if (hash && !current.license_hash)
+      await tx`update verify_private.subscriptions set license_hash=${hash} where subscription_id=${id} and not exists(select 1 from verify_private.subscriptions where license_hash=${hash})`;
+    if (sub)
+      await tx`update verify_private.subscriptions set state=${ended ? 'canceled' : approved && !o.pause_collection ? o.status : 'denied'},
+ period_end=${expires},cancelled=${!!o.cancel_at_period_end},last_change=${at},revoked=revoked or ${ended},updated=now()
+ where subscription_id=${id} and (last_change<=${at} or ${ended})`;
+    if (checkout || kind === 'invoice.paid' || kind === 'invoice.payment_failed') {
+      const paid = checkout || (o.status === 'paid' && o.amount_paid > 0 && o.currency === 'usd');
+      await tx`update verify_private.subscriptions set paid=${paid},last_payment=${at},updated=now() where subscription_id=${id} and last_payment<=${at}`;
+    }
+  });
+  return send(200, { received: true });
+}
+Deno.serve(async (req) => {
+  try {
+    const path = new URL(req.url).pathname;
+    if (req.method === 'GET' && path.endsWith('/health')) {
+      const [v] =
+        await sql`select count(*)=1 as ready from verify_private.keys where purpose='sandbox_entitlement_v1'`;
+      return send(v.ready ? 200 : 503, { service: 'verify', sandbox: true, ready: v.ready });
+    }
+    if (req.method === 'OPTIONS') return send(200);
+    if (req.method !== 'POST') return send(405);
+    const hook = path.endsWith('/stripe');
+    if (Number(req.headers.get('content-length') || 0) > (hook ? 1048576 : 600)) return send(413);
+    if (hook) return await webhook(await req.text(), req.headers.get('stripe-signature') || '');
+    if (!path.endsWith('/v1/entitlement')) return send(404);
+    if (req.headers.has('origin') && req.headers.get('origin') !== origin) return send(403);
+    const key = /^Bearer (svt_[a-f0-9]{64})$/.exec(req.headers.get('authorization') || '')?.[1];
+    if (!key) return send(401);
+    const input = await req.json();
+    if (
+      typeof input.nonce !== 'string' ||
+      !/^[a-f0-9]{48}$/.test(input.nonce) ||
+      !(
+        input.reportHash === null ||
+        (typeof input.reportHash === 'string' && /^[a-f0-9]{64}$/.test(input.reportHash))
+      )
+    )
+      return send(400);
+    const hash = hex(await crypto.subtle.digest('SHA-256', enc.encode(key)));
+    const [sub] =
+      await sql`select period_end,cancelled from verify_private.subscriptions where license_hash=${hash} and state='active' and paid and not revoked and period_end>extract(epoch from now())`;
+    if (!sub) return send(403);
+    const issued = Date.now(),
+      through = Number(sub.period_end) * 1000;
+    const payload = JSON.stringify({
+      aud: 'signal392-verify/pro-v1',
+      store: 'stripe-sandbox',
+      product,
+      variant: price,
+      test: true,
+      nonce: input.nonce,
+      reportHash: input.reportHash,
+      status: sub.cancelled ? 'cancelled' : 'active',
+      through: new Date(through).toISOString(),
+      issued,
+      expires: Math.min(issued + 60000, through),
+    });
+    const [sig] =
+      await sql`select encode(verify_private.sign_payload('sandbox_entitlement_v1',convert_to(${payload},'UTF8')),'base64') as signature`;
+    if (!sig.signature) return send(503);
+    return send(200, { payload, signature: sig.signature.replace(/\s/g, '') });
+  } catch {
+    return send(503);
+  }
+});

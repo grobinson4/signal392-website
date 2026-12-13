@@ -36,7 +36,15 @@
 <dialog id="account"><form method="dialog"><button aria-label="Close" class="close">×</button></form>
 <h2>Verify Pro</h2><p>Run up to ten comparisons in one request and get signed receipts for report digests.</p>
 <p id="availability"></p>
-<div id="manage" hidden><p><a id="checkout" target="_blank" rel="noopener noreferrer">Subscribe</a> &nbsp; <a id="portal" target="_blank" rel="noopener noreferrer">Manage billing and cancellation</a></p>
+<div id="manage" hidden>
+<p><button class="primary" id="prepare">Prepare test checkout</button></p>
+<section id="issue" hidden>
+<p>Save this sandbox license before checkout. It cannot be recovered from Stripe. The checkout link includes only its hash.</p>
+<label for="issued">Your new sandbox key</label><input readonly type="password" id="issued" autocomplete="off">
+<button id="copy">Copy key</button> <button id="reveal">Show key</button>
+<p><a id="checkout" target="_blank" rel="noopener noreferrer">Continue to Stripe test checkout ↗</a></p>
+</section>
+<p><a id="portal" target="_blank" rel="noopener noreferrer">Manage billing and cancellation ↗</a></p>
 <label for="license">Check your license</label><input type="password" id="license" autocomplete="off" maxlength="256"><button class="primary" id="check">Check subscription</button>
 <p class="fine">Only your license key and a random challenge are sent to the billing service. The key is cleared after use.</p></div>
 <p role="status" id="status"></p><a href="../../#contact">Contact Signal392</a></dialog>
