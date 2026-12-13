@@ -1,1 +1,10 @@
-{"storeId":null,"productId":null,"variantId":null}
+{
+  "storeId": null,
+  "productId": null,
+  "variantId": null,
+  "testMode": true,
+  "checkoutUrl": null,
+  "portalUrl": null,
+  "serviceOrigin": null,
+  "publicKey": null
+}

@@ -1,11 +1,15 @@
 {
   "name": "signal392-verify",
-  "version": "0.3.0",
+  "version": "0.4.0",
   "description": "Local snapshot reconciliation and Signal392 Migration Lab replay",
   "scripts": {
     "test": "node --test test/*.mjs ../tests/migration-lab.test.mjs",
     "build": "node build.mjs",
-    "test:live": "node live.mjs"
+    "test:live": "node live.mjs",
+    "release:check": "node release.mjs verify",
+    "release:sign": "node release.mjs sign",
+    "gate": "node ci.mjs",
+    "billing": "node billing.mjs"
   },
   "keywords": [],
   "author": "",

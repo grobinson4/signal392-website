@@ -1,0 +1,43 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="referrer" content="no-referrer">
+<title>Verification runs · Signal392 Verify</title>
+<link rel="stylesheet" href="app.css"><script type="module" src="app.mjs"></script>
+</head>
+<body>
+<header><div class="wrap"><div class="brand"><i></i>Signal<span>392</span><b>Verify</b></div><nav><a href="../../migration-lab/">Migration Lab</a><button id="billing">Subscription</button></nav></div></header>
+<main class="wrap">
+<div class="heading"><div><h1>Verification runs</h1><p>Review migration results and investigate differences.</p></div>
+<div class="actions"><button id="reset">Load examples</button><button class="primary" id="import">↑ &nbsp; Open reports</button><input type="file" hidden multiple accept=".jsonl,.ndjson" id="files"></div></div>
+<div class="notice"><strong id="mode">Sample data</strong><span>Reports stay in this tab. Open Verify JSONL files to replace the examples.</span></div>
+<p role="alert" id="error"></p>
+<div class="layout">
+<aside><div class="top"><h2>Run history</h2><span id="number"></span></div><div id="runs"></div><button id="clear">Clear reports</button></aside>
+<section id="review" aria-label="Run details" aria-live="polite">
+<div class="panel">
+<div class="top"><span id="label"></span><button id="save">↓ &nbsp;Export summary</button></div>
+<div class="title"><h2 id="title"></h2><span id="decision"></span></div><p id="description"></p>
+<div id="metrics"></div>
+</div>
+<div class="pair">
+<div class="panel"><h2>Exceptions by type</h2><div id="chart"></div></div>
+<div class="panel"><h2>Run checks</h2><dl id="checks"></dl></div>
+</div>
+<div class="panel"><div class="top"><h2>Exception details</h2><select id="filter" aria-label="Exception type"></select></div>
+<p id="note"></p>
+<div class="scroll"><table><thead><tr><th>Finding</th><th>Side</th><th>Field</th><th>Key token</th></tr></thead><tbody id="rows"></tbody></table></div>
+<div class="top pager"><span id="range"></span><div><button id="prev">Previous</button> <button id="next">Next</button></div></div></div>
+</section>
+</div>
+<footer>Signal392 Technologies LLC &nbsp; / &nbsp; Verify 0.4 &nbsp; · &nbsp; Imported results are self-reported. Verify their origin before release.</footer>
+</main>
+<dialog id="account"><form method="dialog"><button aria-label="Close" class="close">×</button></form>
+<h2>Verify Pro</h2><p>Run up to ten comparisons in one request and get signed receipts for report digests.</p>
+<p id="availability"></p>
+<div id="manage" hidden><p><a id="checkout" target="_blank" rel="noopener noreferrer">Subscribe</a> &nbsp; <a id="portal" target="_blank" rel="noopener noreferrer">Manage billing and cancellation</a></p>
+<label for="license">Check your license</label><input type="password" id="license" autocomplete="off" maxlength="256"><button class="primary" id="check">Check subscription</button>
+<p class="fine">Only your license key and a random challenge are sent to the billing service. The key is cleared after use.</p></div>
+<p role="status" id="status"></p><a href="../../#contact">Contact Signal392</a></dialog>
+</body></html>
