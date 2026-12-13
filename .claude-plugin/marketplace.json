@@ -7,7 +7,7 @@
     {
       "name": "signal392-verify",
       "source": "./verify/plugin",
-      "description": "Compare local snapshots and replay Migration Lab evidence."
+      "description": "Reconcile SQL Server, PostgreSQL and CSV snapshots with local exception reports. Replay Migration Lab evidence."
     }
   ],
   "metadata": {

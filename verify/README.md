@@ -1,6 +1,10 @@
-# Signal392 Verify · 0.1.0
+# Signal392 Verify · 0.2.0
 
-A local, read-only MCP server and CLI for snapshot parity and independent replay of the Signal392 Migration Lab. This evaluation release includes the runtime bundle. It requires Node.js 22.14 or later and no npm installation at runtime. Use approved synthetic or de-identified exports.
+A local MCP server with read-only source connectors and CLI for snapshot parity and independent replay of the Signal392 Migration Lab. This evaluation release includes the runtime bundle. It requires Node.js 22.14 or later and includes the CSV and receipt runtime. SQL Server and PostgreSQL require a separate driver installation. Use approved synthetic or de-identified exports.
+
+## New in 0.2
+
+Run `node verify/examples/demo.mjs` from the repository root for a synthetic reconciliation with monetary and foreign-key exceptions. See [streaming setup and reports](STREAMING.md) for SQL Server, PostgreSQL, CSV, the reconcile_migration MCP tool and local JSON Lines reports.
 
 ## Try the bundled server on Windows
 
@@ -56,11 +60,11 @@ node verify/plugin/verify.cjs replay signal392-migration-evidence.json
 
 The initial migration scenario produces NO-GO with five failures. After correcting and rerunning, download a fresh file and use its actual basename. The evaluator reconstructs the event log against bundled fixtures, checks the entire receipt for consistency and reports its SHA-256. Dates and reviewer statements are supplied by the receipt. Replay cannot establish authenticity, origin, authorization or production readiness.
 
-## Input contract
+## Small snapshot and receipt input contract
 
 - compare_snapshots takes source and target basenames and 1–8 unique key column names. Both exports must have the same format. Lowercase extensions only. Use alphanumerics followed by letters, numbers, dots, hyphens or underscores. No paths, links or nested directories.
 - Export consistent, immutable snapshots separately. Maximum 2 MiB per file, 50,000 data rows, 128 columns, 250,000 cells. UTF-8 CSV uses comma separators, one header row, a 65,536 parser record limit and exact string values. JSON uses a nonempty array of uniform flat objects with scalar values. Numeric lexemes are significant, including trailing zeros. Null or blank keys, ambiguous headers, nested values and malformed records fail validation.
-- Column order and row order do not matter. Schema match means equal field names only. No type conversions, tolerances, live database reads, schema inference, or business-rule approval. Duplicate counts are excess occurrences. Missing/extra counts use distinct keys. Changed rows count mismatched shared keys and are unavailable if headers differ or duplicates exist.
+- Column order and row order do not matter. Schema match means equal field names only. The small compare_snapshots tool has no tolerances or database access. Use reconcile_migration for these capabilities. Duplicate counts are excess occurrences. Missing/extra counts use distinct keys. Changed rows count mismatched shared keys and are unavailable if headers differ or duplicates exist.
 - The server never writes to input files. Keep the folder private and immutable during runs. The MCP client can see arguments, aggregate findings and hashes, and may send them to its model provider. Other client tools have independent permissions. Do not assume this server sandboxes the client.
 - replay_lab_receipt takes a receipt basename. verify_suite takes pairs of 1–10 comparison requests and requires online Pro validation. Only the license key is sent in the validation body. The evaluation bundle has no configured offer and blocks Pro before any request.
 
