@@ -307,7 +307,8 @@ async function billing() {
       )
         throw Error();
       $('status').textContent =
-        'Pro · ' + p.status + ' · Current period through ' + new Date(p.through).toLocaleDateString();
+        (p.status === 'cancelled' ? 'Pro · Cancels on ' : 'Pro · Active through ') +
+        new Date(p.through).toLocaleString(undefined, { dateStyle: 'medium', timeStyle: 'long' });
     } catch {
       $('status').textContent =
         'Could not confirm Pro access. Check your key or open the billing portal.';

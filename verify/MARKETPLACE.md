@@ -1,6 +1,6 @@
 # Shipping Signal392 Verify 0.4
 
-## Stripe sandbox 0.4.1
+## Stripe sandbox 0.4.2
 
 The [dashboard](https://grobinson4.github.io/signal392-website/verify/dashboard/) serves the connected sandbox. Select Subscription, then Prepare test checkout. Save the generated key in a password manager before opening the Stripe link. Only a SHA-256 hash is bound to the checkout. Closing the dialog clears the key. Use Stripe test data only. The hosted portal handles payment updates and cancellation. The offline viewer has no billing controls.
 
@@ -22,7 +22,7 @@ From verify/ run:
 node release.mjs verify 276af61df806e671a04c9fc4c4c51f912a6803351e5588a2e18528ac78207832
 ```
 
-The 0.4.1 release key is provisioned in Supabase Vault. The retired 0.4.0 evaluation pin cannot verify this version. This authenticates a file set relative to that pin. It does not certify the legal identity of the publisher. The detached signature covers release/manifest.json, including the version and SHA-256 inventory of plugin/, dashboard/, billing and CI runtime files, offer and package manifests. Source files outside that inventory, the ZIP wrapper and installed node_modules fall outside its scope. Use an independently controlled checkout for verification before running downloaded code. A verifier or pin replaced alongside a compromised binary cannot protect the user.
+The 0.4.2 release key is provisioned in Supabase Vault. The retired 0.4.0 evaluation pin cannot verify this version. This authenticates a file set relative to that pin. It does not certify the legal identity of the publisher. The detached signature covers release/manifest.json, including the version and SHA-256 inventory of plugin/, dashboard/, billing and CI runtime files, offer and package manifests. Source files outside that inventory, the ZIP wrapper and installed node_modules fall outside its scope. Use an independently controlled checkout for verification before running downloaded code. A verifier or pin replaced alongside a compromised binary cannot protect the user.
 
 For an independent OpenSSL check on Linux:
 
@@ -65,3 +65,11 @@ For an application deployment, pin the trusted verifier and configure VERIFY_REL
 - [Payment Link parameters](https://docs.stripe.com/payment-links/url-parameters)
 - [Stripe subscription events](https://docs.stripe.com/billing/subscriptions/webhooks)
 - [Webhook signature checks](https://docs.stripe.com/webhooks/signature)
+
+## Verify 0.4.2 sandbox rollout
+
+Enable invoice_payment.paid alongside invoice.paid, invoice.payment_failed, charge.refunded, the subscription lifecycle and paid checkout events. Apply stripe/042.sql after stripe/sandbox.sql and before deploying stripe/index.ts. For a project with existing grants, reconcile and backfill the current invoice, payment intent and full refund history before switching handlers. Missing mappings deny access.
+
+The signed entitlement endpoint reads verify_private.current_grants. Subscription payment history alone cannot establish access. A full refund removes the matching payment from consideration, even if the invoice event arrives later. Partial refunds preserve access. A fresh paid period can qualify independently. The portal and CLI use the earlier of the cancellation date and the paid period end for these end-of-period cancellations.
+
+CI runs test/stripe-edge.mjs against a disposable PostgreSQL 16 service. For local testing use a fresh loopback PostgreSQL instance with the credentials in the workflow and set VERIFY_BILLING_TEST_PORT to its port. The test creates temporary schemas and roles and refuses an existing Verify installation.
