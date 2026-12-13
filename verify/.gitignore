@@ -1,1 +1,6 @@
 node_modules/
+.env
+*.local.json
+*.jsonl
+.verify-*/
+reports/

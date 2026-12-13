@@ -4,7 +4,7 @@
 
 **Signal392 Verify — Reconcile local migration snapshots in Claude Code**
 
-Find missing keys, duplicates and changed rows even when two exports have the same count. Compare CSV or flat JSON files, then replay an example cutover from the Signal392 Migration Lab. The two local checks work offline. The optional Pro batch tool checks a license online before evaluating up to ten snapshot pairs locally.
+Find missing keys, duplicates and changed rows even when two exports have the same count. Compare CSV or flat JSON files, then replay an example cutover from the Signal392 Migration Lab. File checks and receipt replay work offline. The streaming tool can also reach operator-configured SQL Server and PostgreSQL hosts. Its local report omits raw keys and values by default. The optional Pro batch tool checks a license online before evaluating up to ten snapshot pairs locally.
 
 ## Release gates
 

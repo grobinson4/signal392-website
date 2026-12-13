@@ -1,6 +1,6 @@
 {
   "name": "signal392-verify",
-  "version": "0.1.0",
+  "version": "0.2.0",
   "description": "Local snapshot reconciliation and Signal392 Migration Lab replay",
   "scripts": {
     "test": "node --test test/*.mjs ../tests/migration-lab.test.mjs",
@@ -13,6 +13,9 @@
   "dependencies": {
     "@modelcontextprotocol/sdk": "1.32.2",
     "csv-parse": "7.0.3",
+    "pg": "8.23.1",
+    "pg-query-stream": "4.17.1",
+    "tedious": "20.4.4",
     "zod": "4.6.7"
   },
   "devDependencies": {

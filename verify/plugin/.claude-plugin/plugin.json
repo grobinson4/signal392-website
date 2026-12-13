@@ -1,7 +1,7 @@
 {
   "name": "signal392-verify",
-  "version": "0.1.0",
-  "description": "Reconcile local snapshots and replay Migration Lab evidence.",
+  "version": "0.2.0",
+  "description": "Stream configured SQL Server, PostgreSQL and CSV snapshots, check money and references, and replay Lab evidence.",
   "author": {
     "name": "Signal392 Technologies LLC"
   },

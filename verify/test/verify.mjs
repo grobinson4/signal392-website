@@ -82,7 +82,7 @@ test('bundled MCP over stdio with redacted results',async(t)=>{
   const client = new Client({name:'smoke',version:'1'});
   await client.connect(new StdioClientTransport({command:process.execPath,args:[resolve(import.meta.dirname,'..','plugin/verify.cjs')],env:{SIGNAL392_VERIFY_ROOT:resolve(import.meta.dirname,'..','examples')}}));
   t.after(()=>client.close());
-  assert.equal((await client.listTools()).tools.length,3);
+  assert.equal((await client.listTools()).tools.length,4);
   const call=(name,args)=>client.callTool({name,arguments:args});
   const report=await call('compare_snapshots',pair);
   assert.equal(report.structuredContent.changedRows,1);
