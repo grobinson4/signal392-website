@@ -1,4 +1,4 @@
-# Signal392 Verify · 0.4.1
+# Signal392 Verify · 0.4.2
 
 A local MCP server with read-only source connectors and CLI for snapshot parity and independent replay of the Signal392 Migration Lab. This evaluation release includes the runtime bundle. It requires Node.js 22.14 or later and includes the CSV and receipt runtime. SQL Server and PostgreSQL require a separate driver installation. Use approved synthetic or de-identified exports.
 

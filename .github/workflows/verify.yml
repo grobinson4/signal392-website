@@ -13,6 +13,14 @@ jobs:
   validate:
     runs-on: ubuntu-latest
     timeout-minutes: 12
+    services:
+      billing:
+        image: postgres:16
+        env:
+          POSTGRES_PASSWORD: verify_test
+        ports:
+          - 5432/tcp
+        options: --health-cmd pg_isready --health-interval 3s --health-timeout 3s --health-retries 10
     defaults:
       run:
         working-directory: verify
@@ -29,6 +37,8 @@ jobs:
       - run: npm ci --ignore-scripts
       - run: npm run build && npm run release:check
       - run: node --test test/*.mjs ../tests/*.mjs
+        env:
+          VERIFY_BILLING_TEST_PORT: ${{ job.services.billing.ports[5432] }}
       - run: npm audit --omit=dev --audit-level=high
       - name: Package verified runtime
         run: |

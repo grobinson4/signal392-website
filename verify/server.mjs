@@ -61,7 +61,12 @@ async function start() {
       const { status, through, test } = verifyReceipt(
         await requirePro(process.env.SIGNAL392_VERIFY_LICENSE),
       );
-      result = { status, through, test };
+      result = {
+        status,
+        through,
+        test,
+        ...(status === 'cancelled' ? { cancelsOn: through, message: 'Cancels on ' + through } : {}),
+      };
     } else if (mode === 'reconcile' && args.length === 0) result = await configured();
     else if (mode === 'compare' && args.length >= 3)
       result = compare(read, pair.parse({ source: args[0], target: args[1], keys: args.slice(2) }));
@@ -72,7 +77,7 @@ async function start() {
     if (result.result === 'BLOCK' || (result.gate && result.gate !== 'GO')) process.exitCode = 1;
     return;
   }
-  const server = new McpServer({ name: 'signal392-verify', version: '0.4.1' });
+  const server = new McpServer({ name: 'signal392-verify', version: '0.4.2' });
   function register(name, description, inputSchema, execute, openWorldHint = false) {
     server.registerTool(
       name,

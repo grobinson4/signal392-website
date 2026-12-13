@@ -1,6 +1,6 @@
 {
   "name": "signal392-verify",
-  "version": "0.4.1",
+  "version": "0.4.2",
   "description": "Local snapshot reconciliation and Signal392 Migration Lab replay",
   "scripts": {
     "test": "node --test test/*.mjs ../tests/migration-lab.test.mjs",
@@ -24,7 +24,8 @@
     "zod": "4.6.7"
   },
   "devDependencies": {
-    "esbuild": "0.28.2"
+    "esbuild": "0.28.2",
+    "postgres": "3.4.7"
   },
   "engines": {
     "node": ">=22.14"

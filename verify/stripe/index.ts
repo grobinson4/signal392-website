@@ -47,12 +47,37 @@ async function webhook(raw: string, signature: string) {
     o = event.data.object,
     kind = event.type,
     at = event.created;
-  if (event.livemode !== false || o.livemode !== false || !Number.isSafeInteger(at)) return send(400);
+  if (event.livemode !== false || o.livemode !== false || !Number.isSafeInteger(at))
+    return send(400);
+  // Stripe sends the subscription, invoice and payment intent in separate events.
+  // Persist independent facts so a refund received first cannot be overwritten.
+  if (kind === 'invoice_payment.paid' || kind === 'charge.refunded') {
+    const refund = kind === 'charge.refunded';
+    if (refund && (!o.refunded || o.amount_refunded !== o.amount || !(o.amount > 0)))
+      return send(200);
+    if (!refund && (o.status !== 'paid' || o.payment?.type !== 'payment_intent')) return send(200);
+    const intent = refund ? o.payment_intent : o.payment.payment_intent;
+    if (!/^pi_[a-zA-Z0-9]+$/.test(intent) || (!refund && !/^in_[a-zA-Z0-9]+$/.test(o.invoice)))
+      return send(503);
+    await sql.begin(async (tx) => {
+      const inserted = await tx`insert into verify_private.stripe_events(id,kind,created)
+        values(${event.id},${kind},${at}) on conflict do nothing returning id`;
+      if (!inserted.length) return;
+      if (refund)
+        await tx`insert into verify_private.full_refunds values(${intent},${at}) on conflict do nothing`;
+      else
+        await tx`insert into verify_private.invoice_payments values(${intent},${o.invoice}) on conflict do nothing`;
+    });
+    return send(200, { received: true });
+  }
   const sub = kind.startsWith('customer.subscription.'),
     checkout = kind.startsWith('checkout.session.');
   const id = sub ? o.id : o.subscription || o.parent?.subscription_details?.subscription;
   if (!/^sub_[a-zA-Z0-9]+$/.test(id) || !o.customer) return send(200);
-  if (checkout && (o.payment_link !== link || o.payment_status !== 'paid' || o.mode !== 'subscription'))
+  if (
+    checkout &&
+    (o.payment_link !== link || o.payment_status !== 'paid' || o.mode !== 'subscription')
+  )
     return send(200);
   if (
     sub &&
@@ -86,10 +111,18 @@ async function webhook(raw: string, signature: string) {
       await tx`update verify_private.subscriptions set license_hash=${hash} where subscription_id=${id} and not exists(select 1 from verify_private.subscriptions where license_hash=${hash})`;
     if (sub)
       await tx`update verify_private.subscriptions set state=${ended ? 'canceled' : approved && !o.pause_collection ? o.status : 'denied'},
- period_end=${expires},cancelled=${!!o.cancel_at_period_end},last_change=${at},revoked=revoked or ${ended},updated=now()
+ period_end=${expires},cancelled=${!!o.cancel_at_period_end || !!o.cancel_at},last_change=${at},revoked=revoked or ${ended},updated=now()
  where subscription_id=${id} and (last_change<=${at} or ${ended})`;
-    if (checkout || kind === 'invoice.paid' || kind === 'invoice.payment_failed') {
-      const paid = checkout || (o.status === 'paid' && o.amount_paid > 0 && o.currency === 'usd');
+    if (kind === 'invoice.paid' || kind === 'invoice.payment_failed') {
+      const paid = o.status === 'paid' && o.amount_paid > 0 && o.currency === 'usd';
+      if (paid) {
+        const item = o.lines?.data?.find(
+          (l: any) => (l.pricing?.price_details?.price ?? l.price?.id) === price,
+        );
+        if (!item) return;
+        await tx`insert into verify_private.paid_invoices(invoice_id, subscription_id, starts, ends)
+          values(${o.id},${id},${item.period.start},${item.period.end}) on conflict do nothing`;
+      }
       await tx`update verify_private.subscriptions set paid=${paid},last_payment=${at},updated=now() where subscription_id=${id} and last_payment<=${at}`;
     }
   });
@@ -124,7 +157,7 @@ Deno.serve(async (req) => {
       return send(400);
     const hash = hex(await crypto.subtle.digest('SHA-256', enc.encode(key)));
     const [sub] =
-      await sql`select period_end,cancelled from verify_private.subscriptions where license_hash=${hash} and state='active' and paid and not revoked and period_end>extract(epoch from now())`;
+      await sql`select period_end,cancelled from verify_private.current_grants where license_hash=${hash}`;
     if (!sub) return send(403);
     const issued = Date.now(),
       through = Number(sub.period_end) * 1000;
