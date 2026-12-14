@@ -115,6 +115,26 @@ async function access(db, token, write, fn) {
 }
 export function agents(db) {
   return {
+    usage: (token) =>
+      access(db, token, false, async (tx, a, g) => {
+        if (!['metered', 'pro'].includes(a.route)) reject('BILLING_UNAVAILABLE');
+        const rows = await tx`select agent,cents,state,receipt_id,payload,signature,
+          settled is null or settled>=date_trunc('day',statement_timestamp(),'UTC') as today
+          from verify_usage.operations where account=${a.id}
+          and state in ('issued','reserved','pending')
+          and (settled is null or settled>=date_trunc('month',statement_timestamp(),'UTC'))
+          order by created,operation`;
+        const own = rows.filter(x => x.agent === g.id);
+        const sum = list => list.reduce((total, x) => total + x.cents, 0);
+        const issued = own.filter(x => x.state === 'issued');
+        return {
+          agent: g.id, units: issued.length, estimatedCents: sum(issued),
+          reservedCents: sum(own) - sum(issued),
+          teamRemaining: Math.max(0, a.monthly - sum(rows)),
+          dailyRemaining: Math.max(0, g.daily - sum(own.filter(x => x.today))),
+          receipts: issued.map(({receipt_id: id, payload, signature}) => ({id, payload, signature})),
+        };
+      }),
     price: (token) => access(db, token, false, (_, a) => quote(a.route)),
     read: (token, operation) =>
       access(db, token, false, async (tx, a, g) => {
