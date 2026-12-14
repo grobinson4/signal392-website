@@ -60,3 +60,7 @@ The test applies the migration, exercises the service, tears down its owned obje
 ## Evidence and dependencies
 
 [Redacted acceptance results](ACCEPTANCE.md) and [regression suite](../test/usage.mjs). Read-only Stripe discovery on December 13 confirmed an existing business profile. Shared Payment Token test access remains unconfirmed. Node fetch and the mppx 0.22.14 validation CLI were available in a separate tooling check. No provider payment was attempted. M5 still requires an authorized compatible payment client and [Stripe MPP sandbox validation](https://docs.stripe.com/payments/machine/mpp).
+
+## M3 sandbox metering
+
+See the [metering runbook and acceptance evidence](M3.md) for the separate outbox migration, publisher, CSV retry and test-clock simulation.

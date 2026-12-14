@@ -1,0 +1,101 @@
+// From verify/ run npm ci --ignore-scripts, then node usage/sandbox.mjs.
+// Requires Node 22.14+ and local Docker. No credentials in argv or child environments.
+import { execFileSync } from 'node:child_process';
+import { randomBytes } from 'node:crypto';
+import { readFileSync } from 'node:fs';
+import { setTimeout as sleep } from 'node:timers/promises';
+import { pathToFileURL } from 'node:url';
+
+const name = 'signal392-verify-m3-local';
+const label = 'signal392.verify.m3';
+const docker = (...args) => execFileSync('docker', args, {
+  encoding: 'utf8', stdio: ['ignore', 'pipe', 'pipe'],
+}).trim();
+
+export async function readKey(input = process.stdin) {
+  if (!input.isTTY) throw Error('INTERACTIVE_TERMINAL_REQUIRED');
+  const raw = input.isRaw;
+  input.setRawMode(true);
+  let key = '';
+  try {
+    for await (const chunk of input.iterator({ destroyOnReturn: false })) {
+      for (const c of chunk.toString()) {
+        if (c === '\x03' || c === '\x04') throw Error('CANCELLED');
+        if (c === '\r' || c === '\n') {
+          if (!/^(sk|rk)_test_[a-zA-Z0-9]+$/.test(key)) throw Error('SANDBOX_KEY_REQUIRED');
+          return key;
+        }
+        if (c === '\b' || c === '\x7f') key = key.slice(0, -1);
+        else key += c;
+      }
+    }
+    throw Error('CANCELLED');
+  } finally {
+    input.setRawMode(raw);
+    input.pause();
+  }
+}
+
+async function localDb() {
+  const endpoint = docker('context','inspect','--format','{{.Endpoints.docker.Host}}');
+  if (process.env.DOCKER_HOST || !/^(unix|npipe):/.test(endpoint))
+    throw Error('LOCAL_DOCKER_REQUIRED');
+  const existing = docker('ps','-a','--filter','name=^/' + name + '$','--format','{{.ID}}');
+  if (!existing) {
+    console.log('Starting isolated PostgreSQL 16 on loopback.');
+    docker('run','-d','--name',name,'--label',label + '=1','-p','127.0.0.1::5432',
+      '-e','POSTGRES_PASSWORD=' + randomBytes(24).toString('hex'),'postgres:16');
+  }
+  const info = JSON.parse(docker('inspect',name))[0];
+  if (info.Config.Labels?.[label] !== '1' || info.Config.Image !== 'postgres:16')
+    throw Error('UNEXPECTED_CONTAINER');
+  if (!info.State.Running) docker('start',info.Id);
+  const port = docker('port',info.Id,'5432/tcp').match(/^127\.0\.0\.1:(\d+)$/);
+  const password = info.Config.Env.find(x => x.startsWith('POSTGRES_PASSWORD='))?.split('=')[1];
+  if (!port || !password) throw Error('CHECK_LOCAL_DATABASE');
+  for (let i = 0; i < 60; i++) {
+    try {
+      docker('exec',info.Id,'pg_isready','-h','127.0.0.1','-U','postgres');
+      const {default: postgres} = await import('postgres');
+      return postgres({host:'127.0.0.1',port:Number(port[1]),database:'postgres',
+        user:'postgres',password,max:1,onnotice:()=>{}});
+    } catch (e) {
+      if (e.code === 'ERR_MODULE_NOT_FOUND') throw Error('INSTALL_DEPENDENCIES');
+      await sleep(1000);
+    }
+  }
+  throw Error('LOCAL_POSTGRES_TIMEOUT');
+}
+
+async function run() {
+  if (!process.stdin.isTTY) throw Error('INTERACTIVE_TERMINAL_REQUIRED');
+  const { acceptance } = await import('./acceptance.mjs');
+  const { stripeTest } = await import('./meter.mjs');
+  const db = await localDb();
+  try {
+    const [lock] = await db`select pg_try_advisory_lock(39203) as acquired`;
+    if (!lock.acquired) throw Error('M3_ALREADY_RUNNING');
+    for (const [table, file] of [['operations','up.sql'],['meter_outbox','meter-up.sql']]) {
+      const [state] = await db`select to_regclass(${'verify_usage.' + table}) as relation`;
+      if (!state.relation) await db.unsafe(readFileSync(new URL(file,import.meta.url),'utf8')).simple();
+    }
+    console.log('Enter the Signal392 sandbox test key locally (hidden), then press Enter.');
+    const api = stripeTest(await readKey());
+    const evidence = await acceptance(db, async (...args) => {
+      const response = await api(...args);
+      if (args[0] === '/v1/billing/meters' || args[0] === '/v1/prices')
+        console.log('Created sandbox resource', response.id);
+      return response;
+    });
+    console.log('M3 reconciled', evidence);
+    console.log('After saving evidence, remove the disposable database with docker rm -fv ' + name);
+  } finally {
+    await db.end();
+  }
+}
+if (process.argv[1] && pathToFileURL(process.argv[1]).href === import.meta.url)
+  run().catch(e => {
+    console.error(/^[A-Z0-9_]+$/.test(e.message) ? e.message : 'Check Node dependencies and local Docker.');
+    console.error('Keep the database for retries. Rerun within 23 hours after resolving the error.');
+    process.exitCode = 1;
+  });
