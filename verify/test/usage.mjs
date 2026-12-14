@@ -448,6 +448,95 @@ test('pilot billing in isolated PostgreSQL', { skip: !port }, async (t) => {
       assert.equal(posted, 1);
     },
   );
+  await migration('recovery-up');
+  await t.test('M4 two isolated teams, 100 units, 20 retries, 10 failures and recovery', async () => {
+    const { record, comparePeriod, usagePage } = await import('../usage/recovery.mjs');
+    const seen = new Set();
+    const send = async (_, fields, key) => {
+      seen.add(key);
+      return { livemode:false, identifier:key, event_name:fields.event_name,
+        payload:{stripe_customer_id:fields['payload[stripe_customer_id]'],value:'1'} };
+    };
+    let total=0;
+    for (let team=0; team<2; team++) {
+      const a=await setup(), account=a.account;
+      const [{customer}]=await db`select customer from verify_usage.accounts where id=${account}`;
+      const roster=[a,await newAgent(account),await newAgent(account)];
+      const start=Math.floor(Date.now()/60000)*60, end=start+3600;
+      const scope={account,customer,start,end,meter:'mtr_test',price:'price_test',subscription:'sub_'+team};
+      for(let i=0;i<5;i++){
+        const r=request();
+        await api.reserve(a.token,r);
+        await work(account,r.operation,'failed');
+      }
+      const requests=[];
+      for(let i=0;i<50;i++){
+        const r=request(), agent=roster[i%3];
+        requests.push(r);
+        await api.reserve(agent.token,r);
+        const result=await work(account,r.operation,'complete');
+        if(i<10)assert.deepEqual(await api.reserve(agent.token,r),result);
+      }
+      await assert.rejects(api.reserve(a.token,request()),/MONTH_LIMIT/);
+      const page=await usagePage(api,a.token);
+      assert.match(page,/17 signed receipts/);
+      assert.match(page,/Team remaining this month \$0\.00/);
+      assert.equal((page.match(/download=/g)||[]).length,17);
+      assert.ok(!page.includes((await api.read(roster[1].token,requests[1].operation)).receipt.id));
+      const [claim]=await db`update verify_usage.meter_outbox set state='sending',attempts=1,
+        due=now()-interval '1 second' where account=${account} and operation=${requests[0].operation} returning identifier`;
+      seen.add(claim.identifier); // provider committed, worker died before acknowledgement
+      for(let i=0;i<50;i++)assert.equal(await dispatch(db,send,customer),'accepted');
+      assert.equal(seen.size,50*(team+1));
+      const summary={has_more:false,data:[{livemode:false,meter:scope.meter,start_time:start,end_time:end,aggregated_value:50}]};
+      const invoice={id:'in_test'+team,customer,subscription:scope.subscription,livemode:false,status:'draft',
+        currency:'usd',subtotal:2500,lines:{has_more:false,data:[{price:{id:scope.price},period:{start,end},quantity:50,amount:2500}]}};
+      const check=(changes={})=>comparePeriod(db,scope,{summary,invoice,phase:'preflight',...changes});
+      assert.equal((await check({invoice:null})).status,'quarantine');
+      assert.equal((await check({invoice:{...invoice,subtotal:2550}})).status,'quarantine');
+      assert.equal((await check({invoice:{...invoice,customer:'cus_Other'}})).status,'quarantine');
+      assert.equal((await check({invoice:null,phase:'daily'})).status,'matched');
+      if(team===0){
+        const event=(kind,props)=>record(db,account,{event:'evt_'+kind,kind,customer,livemode:false,...props});
+        const op={operation:requests[0].operation};
+        await event('rejected',op);
+        assert.deepEqual((await check()).reasons,['delivery']);
+        await event('corrected',op);
+        assert.equal(await event('corrected',op),'duplicate');
+        await assert.rejects(event('corrected',{operation:requests[1].operation}),/REVIEW_REQUIRED/);
+        await assert.rejects(event('failed',{invoice:invoice.id,livemode:true}));
+        await event('failed',{invoice:invoice.id});
+        assert.deepEqual((await check()).reasons,['unpaid']);
+        await event('paid',{invoice:invoice.id});
+        assert.equal(await event('failed',{invoice:invoice.id}),'duplicate');
+        await event('credit',{...op,invoice:invoice.id,event:'cn_test'});
+        assert.equal((await check()).creditCents,50);
+      }
+      const report=await check();
+      assert.equal(report.status,'matched');
+      total+=report.invoiceCents;
+      t.diagnostic(JSON.stringify(report));
+      await admin.revoke(a.fingerprint);
+      await assert.rejects(usagePage(api,a.token),/DENIED/);
+    }
+    assert.equal(total,5000);
+    const p=await setup('pro'), r=request();
+    await api.reserve(p.token,r);
+    await work(p.account,r.operation,'complete');
+    assert.equal((await api.usage(p.token)).estimatedCents,0);
+    assert.equal((await db`select * from verify_usage.meter_outbox where account=${p.account}`).length,0);
+    const b=await setup();
+    const [{customer}]=await db`select customer from verify_usage.accounts where id=${b.account}`;
+    const change=(kind,invoice,event)=>record(db,b.account,{kind,invoice,event,customer,livemode:false});
+    await change('failed','in_first','evt_first');
+    await change('paid','in_other','evt_other');
+    await assert.rejects(api.reserve(b.token,request()),/PAYMENT_REQUIRED/);
+    await change('paid','in_first','evt_restore');
+    const next=request();
+    await api.reserve(b.token,next);
+    await work(b.account,next.operation,'failed');
+  });
+  await migration('recovery-down');
   await migration('meter-down');
   await migration('down');
   await migration('up');
