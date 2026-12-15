@@ -618,6 +618,32 @@ test('pilot billing in isolated PostgreSQL', { skip: !port }, async (t) => {
       related_object:{id:meter},data:{reason:{error_count:1,error_types:[]}}}];
     await assert.rejects(inspect(db,provider,teams[0]),/PARTIAL_ERROR/);
     const [a]=teams;
+    const {openDashboard,lockWorker}=await import('../usage/sandbox.mjs');
+    const owner=await db.reserve(), competitor=await db.reserve();
+    let one,two;
+    try {
+      await lockWorker(owner);
+      await owner`select pg_advisory_lock(39204::bigint)`;
+      await assert.rejects(lockWorker(competitor),/SANDBOX_ALREADY_RUNNING/);
+      one=await openDashboard(db,'1','1');
+      two=await openDashboard(db,'1','1');
+      assert.notEqual(one.origin,two.origin);
+      const pair=(session,code)=>fetch(session.origin,{method:'POST',headers:{origin:session.origin},
+        body:new URLSearchParams({code})});
+      assert.equal((await pair(two,one.code)).status,403);
+      assert.equal((await pair(one,one.code)).status,200);
+      await one.close();
+      one=null;
+      assert.equal((await pair(two,two.code)).status,200);
+      await assert.rejects(lockWorker(competitor),/SANDBOX_ALREADY_RUNNING/);
+      t.diagnostic('Concurrent dashboards isolated while both legacy and billing locks held');
+    } finally {
+      await one?.close();
+      await two?.close();
+      await owner`select pg_advisory_unlock_all()`;
+      owner.release();
+      competitor.release();
+    }
     const view=await portal(db,a.agents[0]);
     try {
       const post=(code,origin=view.origin)=>fetch(view.origin,{method:'POST',headers:{origin},
