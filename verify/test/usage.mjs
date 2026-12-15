@@ -448,6 +448,227 @@ test('pilot billing in isolated PostgreSQL', { skip: !port }, async (t) => {
       assert.equal(posted, 1);
     },
   );
+  await migration('recovery-up');
+  await t.test('M4 two isolated teams, 100 units, 20 retries, 10 failures and recovery', async () => {
+    const { record, comparePeriod, usagePage } = await import('../usage/recovery.mjs');
+    const seen = new Set();
+    const send = async (_, fields, key) => {
+      seen.add(key);
+      return { livemode:false, identifier:key, event_name:fields.event_name,
+        payload:{stripe_customer_id:fields['payload[stripe_customer_id]'],value:'1'} };
+    };
+    let total=0;
+    for (let team=0; team<2; team++) {
+      const a=await setup(), account=a.account;
+      const [{customer}]=await db`select customer from verify_usage.accounts where id=${account}`;
+      const roster=[a,await newAgent(account),await newAgent(account)];
+      const start=Math.floor(Date.now()/60000)*60, end=start+3600;
+      const scope={account,customer,start,end,meter:'mtr_test',price:'price_test',subscription:'sub_'+team};
+      for(let i=0;i<5;i++){
+        const r=request();
+        await api.reserve(a.token,r);
+        await work(account,r.operation,'failed');
+      }
+      const requests=[];
+      for(let i=0;i<50;i++){
+        const r=request(), agent=roster[i%3];
+        requests.push(r);
+        await api.reserve(agent.token,r);
+        const result=await work(account,r.operation,'complete');
+        if(i<10)assert.deepEqual(await api.reserve(agent.token,r),result);
+      }
+      await assert.rejects(api.reserve(a.token,request()),/MONTH_LIMIT/);
+      const page=await usagePage(api,a.token);
+      assert.match(page,/17 signed receipts/);
+      assert.match(page,/Team remaining this month \$0\.00/);
+      assert.equal((page.match(/download=/g)||[]).length,17);
+      assert.ok(!page.includes((await api.read(roster[1].token,requests[1].operation)).receipt.id));
+      const [claim]=await db`update verify_usage.meter_outbox set state='sending',attempts=1,
+        due=now()-interval '1 second' where account=${account} and operation=${requests[0].operation} returning identifier`;
+      seen.add(claim.identifier); // provider committed, worker died before acknowledgement
+      for(let i=0;i<50;i++)assert.equal(await dispatch(db,send,customer),'accepted');
+      assert.equal(seen.size,50*(team+1));
+      const summary={has_more:false,data:[{livemode:false,meter:scope.meter,start_time:start,end_time:end,aggregated_value:50}]};
+      const invoice={id:'in_test'+team,customer,subscription:scope.subscription,livemode:false,status:'draft',
+        currency:'usd',subtotal:2500,lines:{has_more:false,data:[{price:{id:scope.price},period:{start,end},quantity:50,amount:2500}]}};
+      const check=(changes={})=>comparePeriod(db,scope,{summary,invoice,phase:'preflight',...changes});
+      assert.equal((await check({invoice:null})).status,'quarantine');
+      assert.equal((await check({invoice:{...invoice,subtotal:2550}})).status,'quarantine');
+      assert.equal((await check({invoice:{...invoice,customer:'cus_Other'}})).status,'quarantine');
+      assert.equal((await check({invoice:null,phase:'daily'})).status,'matched');
+      if(team===0){
+        const event=(kind,props)=>record(db,account,{event:'evt_'+kind,kind,customer,livemode:false,...props});
+        const op={operation:requests[0].operation};
+        await event('rejected',op);
+        assert.deepEqual((await check()).reasons,['delivery']);
+        await event('corrected',op);
+        assert.equal(await event('corrected',op),'duplicate');
+        await assert.rejects(event('corrected',{operation:requests[1].operation}),/REVIEW_REQUIRED/);
+        await assert.rejects(event('failed',{invoice:invoice.id,livemode:true}));
+        await event('failed',{invoice:invoice.id});
+        assert.deepEqual((await check()).reasons,['unpaid']);
+        await event('paid',{invoice:invoice.id});
+        assert.equal(await event('failed',{invoice:invoice.id}),'duplicate');
+        await event('credit',{...op,invoice:invoice.id,event:'cn_test'});
+        assert.equal((await check()).creditCents,50);
+      }
+      const report=await check();
+      assert.equal(report.status,'matched');
+      total+=report.invoiceCents;
+      t.diagnostic(JSON.stringify(report));
+      await admin.revoke(a.fingerprint);
+      await assert.rejects(usagePage(api,a.token),/DENIED/);
+    }
+    assert.equal(total,5000);
+    const p=await setup('pro'), r=request();
+    await api.reserve(p.token,r);
+    await work(p.account,r.operation,'complete');
+    assert.equal((await api.usage(p.token)).estimatedCents,0);
+    assert.equal((await db`select * from verify_usage.meter_outbox where account=${p.account}`).length,0);
+    const b=await setup();
+    const [{customer}]=await db`select customer from verify_usage.accounts where id=${b.account}`;
+    const change=(kind,invoice,event)=>record(db,b.account,{kind,invoice,event,customer,livemode:false});
+    await change('failed','in_first','evt_first');
+    await change('paid','in_other','evt_other');
+    await assert.rejects(api.reserve(b.token,request()),/PAYMENT_REQUIRED/);
+    await change('paid','in_first','evt_restore');
+    const next=request();
+    await api.reserve(b.token,next);
+    await work(b.account,next.operation,'failed');
+  });
+  await t.test('M4 provider lifecycle, resume, monitor and local portal',async()=>{
+    const {pilot,scopes}=await import('../usage/pilot.mjs');
+    const {meter,price,daily,sweep,inspect}=await import('../usage/monitor.mjs');
+    const {portal}=await import('../usage/portal.mjs');
+    const clocks={},invoices={},events=new Set();
+    let note,declines=0,payments=0,credits=0,wrong=false,thin=[];
+    const test={livemode:false};
+    const provider=async(path,body,key)=>{
+      const url=new URL(path,'https://api.stripe.com'), p=url.pathname;
+      const slot=key?.split('_')[1], customer='cus_M4'+slot;
+      if(p==='/v1/prices/'+price)return {...test,id:price,active:true,currency:'usd',unit_amount:50,
+        product:'prod_VnjfaANjfiHb1a',recurring:{meter,interval:'month',interval_count:1,usage_type:'metered'}};
+      if(p==='/v1/billing/meters/'+meter)return {...test,id:meter,status:'active',event_name:'verify_receipt_issued',
+        default_aggregation:{formula:'sum'},customer_mapping:{event_payload_key:'stripe_customer_id'},value_settings:{event_payload_key:'value'}};
+      if(p==='/v1/test_helpers/test_clocks')return clocks['clock_'+slot]=
+        {...test,id:'clock_'+slot,status:'ready',frozen_time:Number(body.frozen_time)};
+      if(p==='/v1/customers')return {...test,id:customer,test_clock:body.test_clock};
+      if(p==='/v1/subscriptions'){
+        const start=clocks['clock_'+slot].frozen_time,end=start+2592000;
+        invoices[customer]={...test,id:'in_Pilot'+slot,status:'draft',customer,test_clock:'clock_'+slot,
+          subscription:'sub_Pilot'+slot,subtotal:2500,currency:'usd',total:2500,attempt_count:0,
+          lines:{has_more:false,data:[{quantity:50,amount:2500,price:{id:price},period:{start,end}}]}};
+        return {...test,customer,id:'sub_Pilot'+slot,status:'active',
+          items:{data:[{price:{id:price},current_period_start:start,current_period_end:end}]}};
+      }
+      if(p==='/v1/billing/meter_events'){
+        events.add(body.identifier);
+        return {...test,identifier:body.identifier,event_name:body.event_name,
+          payload:{stripe_customer_id:body['payload[stripe_customer_id]'],value:'1'}};
+      }
+      if(p.endsWith('/event_summaries'))return {has_more:false,data:[{...test,meter,aggregated_value:wrong?51:50,
+        start_time:Number(url.searchParams.get('start_time')),end_time:Number(url.searchParams.get('end_time'))}]};
+      if(p==='/v2/core/events')return {data:thin,next_page_url:null};
+      if(p.endsWith('/advance')){clocks['clock_'+slot].frozen_time=Number(body.frozen_time);return {};}
+      if(p.startsWith('/v1/test_helpers/'))return clocks[p.split('/').at(-1)];
+      if(p==='/v1/invoices')return {has_more:false,data:[invoices[url.searchParams.get('customer')]]};
+      const i=invoices.cus_M41;
+      if(p==='/v1/invoices/'+i.id)return {...i};
+      if(p.endsWith('/finalize')){assert.equal(body.auto_advance,'false');i.status='open';return i;}
+      if(p.endsWith('/attach'))return {...test,id:p.includes('Fail')?'pm_bad':'pm_ok',customer:body.customer};
+      if(p.endsWith('/pay')){
+        i.attempted=true;i.attempt_count++;
+        if(body.payment_method==='pm_bad'){
+          i.amount_remaining=2500;declines++;throw Error('STRIPE_HTTP_402');
+        }
+        payments++;i.amount_remaining=0;i.amount_paid=2500;i.status='paid';return i;
+      }
+      if(p==='/v1/credit_notes'&&!body)return {has_more:false,data:note?[note]:[]};
+      if(p==='/v1/credit_notes'){
+        credits++;assert.equal(body.credit_amount,'50');
+        return note={...test,id:'cn_pilot',amount:50,currency:'usd',invoice:i.id,status:'issued',
+          metadata:{operation:body['metadata[operation]'],pilot:'verify_m4'},customer:i.customer,
+          customer_balance_transaction:'cbtxn_fixture'};
+      }
+      if(p==='/v1/credit_notes/cn_pilot')return note;
+      throw Error('Unexpected call '+p);
+    };
+    const fail=async()=>{throw Error('unexpected poll');};
+    const result=await pilot(db,provider,fail);
+    assert.equal(result.subtotalCents,5000);
+    assert.deepEqual(await pilot(db,provider,fail),result);
+    assert.deepEqual([events.size,declines,payments,credits],[100,1,1,1]);
+    const teams=await scopes(db);
+    assert.deepEqual((await sweep(db,provider,teams)).map(x=>x.status),['matched','matched']);
+    note.status='void';
+    assert.equal((await sweep(db,provider,teams))[0].status,'quarantine');
+    note.status='issued';
+    invoices.cus_M41.amount_paid=2450;
+    assert.equal((await sweep(db,provider,teams))[0].status,'quarantine');
+    invoices.cus_M41.amount_paid=2500;
+    wrong=true;
+    const stop=new AbortController();
+    let checks;
+    await daily(db,provider,teams,stop.signal,r=>{checks=r;},async ms=>{
+      assert.ok(ms>0&&ms<=86400000);stop.abort();
+    });
+    assert.deepEqual(checks.map(x=>x.status),['quarantine','quarantine']);
+    wrong=false;
+    thin=[{...test,id:'evt_Partial',type:'v1.billing.meter.error_report_triggered',created:new Date().toISOString(),
+      related_object:{id:meter},data:{reason:{error_count:1,error_types:[]}}}];
+    await assert.rejects(inspect(db,provider,teams[0]),/PARTIAL_ERROR/);
+    const [a]=teams;
+    const {openDashboard,lockWorker}=await import('../usage/sandbox.mjs');
+    const owner=await db.reserve(), competitor=await db.reserve();
+    let one,two;
+    try {
+      await lockWorker(owner);
+      await owner`select pg_advisory_lock(39204::bigint)`;
+      await assert.rejects(lockWorker(competitor),/SANDBOX_ALREADY_RUNNING/);
+      one=await openDashboard(db,'1','1');
+      two=await openDashboard(db,'1','1');
+      assert.notEqual(one.origin,two.origin);
+      const pair=(session,code)=>fetch(session.origin,{method:'POST',headers:{origin:session.origin},
+        body:new URLSearchParams({code})});
+      assert.equal((await pair(two,one.code)).status,403);
+      assert.equal((await pair(one,one.code)).status,200);
+      await one.close();
+      one=null;
+      assert.equal((await pair(two,two.code)).status,200);
+      await assert.rejects(lockWorker(competitor),/SANDBOX_ALREADY_RUNNING/);
+      t.diagnostic('Concurrent dashboards isolated while both legacy and billing locks held');
+    } finally {
+      await one?.close();
+      await two?.close();
+      await owner`select pg_advisory_unlock_all()`;
+      owner.release();
+      competitor.release();
+    }
+    const view=await portal(db,a.agents[0]);
+    try {
+      const post=(code,origin=view.origin)=>fetch(view.origin,{method:'POST',headers:{origin},
+        body:new URLSearchParams({code})});
+      assert.equal((await post(view.code,'https://other.invalid')).status,403);
+      assert.equal((await post('bad')).status,403);
+      assert.equal((await post(view.code,'null')).status,403);
+      const login=await fetch(view.origin);
+      assert.equal(login.headers.get('referrer-policy'),'same-origin');
+      await login.text();
+      const response=await post(' '+view.code+' ');
+      assert.equal(response.status,200);
+      assert.equal(response.headers.get('cache-control'),'no-store');
+      const page=await response.text();
+      assert.ok(page.includes(a.agents[0])&&!page.includes(a.agents[1]));
+      assert.equal((page.match(/download=/g)||[]).length,17);
+      assert.equal((await post(view.code)).status,403);
+    } finally {await view.close();}
+    if(process.env.GITHUB_ACTIONS==='true' && process.platform==='linux'){
+      const {nativeForm}=await import('./helpers/native-form.mjs');
+      const fresh=await portal(db,a.agents[0]);
+      try { await nativeForm(fresh); } finally { await fresh.close(); }
+    }
+  });
+  await migration('recovery-down');
   await migration('meter-down');
   await migration('down');
   await migration('up');
