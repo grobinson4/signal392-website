@@ -669,16 +669,17 @@ test('pilot billing in isolated PostgreSQL', { skip: !port }, async (t) => {
     }
   });
   await migration('direct-up');
+  await migration('rescue-up');
   await t.test('M5 sandbox HTTP 402, mandate, verified payment, replay and no meter',async t=>{
     const {directPilot,stripePilot}=await import('../usage/direct-pilot.mjs');
     const {merchant,client,directHandler,listen,offer}=await import('../usage/direct.mjs');
     const intents=new Map(),trace=[];
     let grants=0,charges=0;
     const fake={
-      wallet:async()=>{grants++;return 'spt_fixture';},
+      wallet:async()=>{grants++;return 'spt_fixture'+grants;},
       charge:async(spt,binding)=>{
         const id='pi_fixture'+(++charges);
-        intents.set(id,{id,amount:200,amount_received:200,currency:'usd',livemode:false,status:'succeeded',
+        intents.set(id,{id,latest_charge:{livemode:false,payment_intent:id,paid:true,amount:200,currency:'usd',amount_refunded:0,disputed:false},amount:200,amount_received:200,currency:'usd',livemode:false,status:'succeeded',
           metadata:{verify_binding:binding,pilot:'verify_m5'}});
         return id;
       },
@@ -761,7 +762,7 @@ test('pilot billing in isolated PostgreSQL', { skip: !port }, async (t) => {
         retrieve:async id=>({...intents.get(id),amount:failure==='amount'?100:200,livemode:failure==='live',
           metadata:{pilot:'verify_m5',verify_binding:failure==='binding'?'wrong':hash}}),
       },mandate);
-      const r=request(),submit=proof=>h('POST','/v1/receipts',b.token,r,proof,proof?'spt_fixture':null);
+      const r=request(),submit=proof=>h('POST','/v1/receipts',b.token,r,proof,proof?'spt_'+failure:null);
       const challenge=(await submit()).body.challenge;
       for(let n=0;n<2;n++)assert.equal((await submit(challenge)).status,202);
       assert.equal(calls,1);
@@ -770,6 +771,9 @@ test('pilot billing in isolated PostgreSQL', { skip: !port }, async (t) => {
         where account=${b.account} and operation=${r.operation}`)[0].provider_ref); // simulated definitive resolution for fixture teardown
     }
   });
+  const {recoveryTests}=await import('./helpers/recovery.mjs');
+  await recoveryTests({db,t,admin,api,setup,request,privateKey});
+  await migration('rescue-down');
   await migration('direct-down');
   await migration('recovery-down');
   await migration('meter-down');

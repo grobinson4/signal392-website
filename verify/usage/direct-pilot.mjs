@@ -10,7 +10,14 @@ export async function stripePilot(key,send=fetch){
     if(id)headers['Idempotency-Key']=id;
     const res=await send('https://api.stripe.com/v1/'+path,{method:fields?'POST':'GET',headers,
       redirect:'error',signal:AbortSignal.timeout(12000),body:fields?new URLSearchParams(fields):undefined});
-    if(!res.ok)throw Error('STRIPE_HTTP_'+res.status);
+    if(!res.ok){
+      // A declined confirmation can still create a PaymentIntent. Keep only its ID.
+      if(path==='payment_intents'&&res.status===402){
+        const failed=(await res.json()).error?.payment_intent;
+        if(failed?.livemode===false&&/^pi_[A-Za-z0-9]+$/.test(failed.id))return {id:failed.id};
+      }
+      throw Error('STRIPE_HTTP_'+res.status);
+    }
     const data=await res.json();
     if(data.livemode===true)throw Error('LIVE_RESPONSE');
     return data;
@@ -31,7 +38,13 @@ export async function stripePilot(key,send=fetch){
         'metadata[verify_binding]':binding,'metadata[pilot]':'verify_m5'},'verify_m5_'+binding);
       return p.id;
     },
-    retrieve:id=>request('payment_intents/'+id),
+    retrieve:id=>request('payment_intents/'+id+'?expand%5B%5D=latest_charge'),
+    find:binding=>request('payment_intents/search?limit=2&query='+encodeURIComponent("metadata['verify_binding']:'"+binding+"'")),
+    cancel:(id,binding)=>request('payment_intents/'+id+'/cancel',{},'verify_cancel_'+binding),
+    refunds:id=>request('refunds?limit=2&payment_intent='+id),
+    refund:(id,binding)=>request('refunds',{payment_intent:id,amount:'200','metadata[verify_binding]':binding,
+      'metadata[pilot]':'verify_m6'},'verify_refund_'+binding),
+    retrieveRefund:id=>request('refunds/'+id),
   };
 }
 

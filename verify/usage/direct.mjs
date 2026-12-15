@@ -2,7 +2,8 @@
 import {createHash,createHmac,randomBytes} from 'node:crypto';
 import {createServer} from 'node:http';
 import {z} from 'zod';
-import {agents,sandboxWorker} from './service.mjs';
+import {recover,remember} from './rescue.mjs';
+import {agents} from './service.mjs';
 import {policy,quote,reject} from './policy.mjs';
 
 export const merchant='acct_1UjBt7PQ68ZP7LYS';
@@ -20,11 +21,14 @@ function allowed(m,q){
     Number.isSafeInteger(m.expires) && m.expires>Date.now();
 }
 export function directHandler(db,privateKey,provider,mandate){
-  const api=agents(db), work=sandboxWorker(db,privateKey), secret=randomBytes(32);
+  const api=agents(db), secret=randomBytes(32);
   const mac=q=>createHmac('sha256',secret).update(JSON.stringify(q)).digest('hex');
   async function status(token,who,operation){
     const row=await api.read(token,operation);
     if(row.route!=='direct')reject('NOT_FOUND');
+    const notices=await db`select kind,created from verify_usage.direct_notices
+      where account=${who.account} and operation=${operation} order by created`;
+    if(notices.length)row.notifications=notices;
     if(row.state!=='issued')return {status:row.state==='pending'?202:200,body:row};
     const [payment]=await db`select payment,binding from verify_usage.direct_payments
       where account=${who.account} and operation=${operation}`;
@@ -60,19 +64,20 @@ export function directHandler(db,privateKey,provider,mandate){
       const [item]=await tx`update verify_usage.operations set state='pending',attempted=clock_timestamp(),
         provider_ref=${ref} where account=${who.account} and operation=${r.operation} and agent=${who.agent}
         and state='reserved' and deadline>clock_timestamp() and route='direct' and cents=200 returning operation`;
+      if(item){
+        const proofHash=createHash('sha256').update(spt).digest('hex');
+        const [accepted]=await tx`insert into verify_usage.direct_attempts(account,operation,proof,deadline)
+          values(${who.account},${r.operation},${proofHash},clock_timestamp()+${policy.refundHours}*interval '1 hour')
+          on conflict do nothing returning operation`;
+        if(!accepted)reject('CONFLICT');
+      }
       return Boolean(item);
     });
     if(!claimed)return status(token,who,r.operation);
     try {
       const id=await provider.charge(spt,binding);
-      if(!/^pi_[A-Za-z0-9]+$/.test(id))throw Error();
-      const p=await provider.retrieve(id);
-      if(p.id!==id || p.livemode!==false || p.status!=='succeeded' || p.amount!==200 ||
-        p.amount_received!==200 || p.currency!=='usd' || p.metadata?.verify_binding!==binding ||
-        p.metadata?.pilot!=='verify_m5')throw Error();
-      await db`insert into verify_usage.direct_payments(account,operation,payment,binding)
-        values(${who.account},${r.operation},${id},${binding})`;
-      await work(who.account,r.operation,'paid',ref);
+      await remember(db,who.account,r.operation,id);
+      await recover(db,privateKey,provider,who.account,r.operation);
     } catch {
       // An ambiguous charge or delivery failure keeps the hold. M6 handles operator recovery.
       return {status:202,body:{operation:r.operation,state:'pending'}};
