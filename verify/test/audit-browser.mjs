@@ -17,18 +17,20 @@ test('M7 Chrome dashboard at 390 and 1200 pixels',{skip:!chrome},async t=>{
     {kind:'refund',state:'refunded',health:'verified'}]},dir);
   const file=join(dir,'audit.html');
   const html=await readFile(file,'utf8');
-  await writeFile(file,html+`<script>
+  const child=html+`<script>
     const width=innerWidth;
     if(document.documentElement.scrollWidth<=width &&
        document.querySelectorAll('td.verified').length===2 &&
        document.querySelector('p.verified').innerText.includes('$6.00 remaining') &&
        document.querySelector('section').innerText.includes('$2.00') &&
        [...document.querySelectorAll('td,th,b')].every(x=>x.getBoundingClientRect().width>0))
-       document.body.dataset.valid=String(width);
-    </script>`);
+       parent.document.body.dataset.valid=String(width);
+    </script>`;
   for(const width of [390,1200]){
+    const src=child.replaceAll('&','&amp;').replaceAll('"','&quot;');
+    await writeFile(file,'<!doctype html><body><iframe width="'+width+'" height="1200" srcdoc="'+src+'"></iframe>');
     const out=execFileSync(chrome,['--headless','--disable-gpu','--disable-background-networking',
-      '--user-data-dir='+join(dir,'profile'+width),'--window-size='+width+',900','--dump-dom',
+      '--user-data-dir='+join(dir,'profile'+width),'--window-size=1400,1400','--dump-dom',
       pathToFileURL(file).href],{encoding:'utf8',timeout:20000,stdio:['ignore','pipe','pipe']});
     assert.match(out,new RegExp('data-valid="'+width+'"'));
     t.diagnostic('Verified '+width+'px layout and allowance');
