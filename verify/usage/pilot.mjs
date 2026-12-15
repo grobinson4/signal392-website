@@ -3,7 +3,7 @@ import {setTimeout as sleep} from 'node:timers/promises';
 import {operator,agents,sandboxWorker} from './service.mjs';
 import {record} from './recovery.mjs';
 import {dispatch} from './meter.mjs';
-import {price,meter,guard,verifyCatalog,bound,summaryFor,inspect,syncPayment} from './monitor.mjs';
+import {price,meter,guard,verifyCatalog,bound,validateCredit,summaryFor,inspect,syncPayment} from './monitor.mjs';
 
 async function poll(fn,pause){
   for(let n=0;n<60;n++){
@@ -148,9 +148,8 @@ export async function exercise(db,api,s,id,pause=sleep){
   const note=notes.data[0]??await post('/v1/credit_notes',{invoice:id,amount:'50',credit_amount:'50',
     'metadata[operation]':s.operation,'metadata[pilot]':'verify_m4'},'credit');
   const cn=await api('/v1/credit_notes/'+note.id);
-  guard(cn.id===note.id && cn.livemode===false && cn.customer===s.customer && cn.invoice===id &&
-    cn.status==='issued' && cn.amount===50 && cn.currency==='usd' && cn.metadata?.operation===s.operation &&
-    cn.metadata.pilot==='verify_m4' && cn.customer_balance_transaction,'CREDIT_REVIEW');
+  guard(cn.id===note.id);
+  validateCredit(cn,s,id);
   await record(db,s.account,{kind:'credit',customer:s.customer,livemode:false,
     event:cn.id,operation:s.operation,invoice:id});
   return {declineObserved:true,paidCents:i.amount_paid,creditCents:cn.amount,note:cn.id};

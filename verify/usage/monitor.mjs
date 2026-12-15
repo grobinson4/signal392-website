@@ -23,6 +23,24 @@ export function bound(i,s){
     && (i.parent?.subscription_details?.subscription??i.subscription)===s.subscription
     && /^in_[A-Za-z0-9]+$/.test(i.id) && i.currency==='usd';
 }
+export function validateCredit(cn,s,id){
+  guard(cn?.livemode===false && cn.customer===s.customer && cn.invoice===id &&
+    cn.status==='issued' && cn.amount===50 && cn.currency==='usd' && cn.metadata?.operation===s.operation &&
+    cn.metadata.pilot==='verify_m4' && cn.customer_balance_transaction,'CREDIT_REVIEW');
+}
+async function verifyPaid(db,api,s,i){
+  const line=i.lines?.data?.[0];
+  guard(i.total===2500 && i.subtotal===2500 && i.amount_paid===2500 && i.amount_remaining===0 &&
+    i.lines?.has_more===false && i.lines.data.length===1 && line?.quantity===50 && line.amount===2500 &&
+    line.period?.start===s.start && line.period.end===s.end &&
+    (line.pricing?.price_details?.price??line.price?.id)===price,'PAID_REVIEW');
+  const notes=await api('/v1/credit_notes?invoice='+i.id);
+  const local=await db`select event,operation from verify_usage.billing_events where
+    kind='credit' and account=${s.account} and invoice=${i.id}`;
+  guard(notes.has_more===false && notes.data.length===1 && local.length===1 &&
+    local[0].event===notes.data[0].id && local[0].operation===s.operation,'CREDIT_REVIEW');
+  validateCredit(notes.data[0],s,i.id);
+}
 export async function syncPayment(db,s,i){
   guard(bound(i,s));
   const kind=i.status==='paid' && i.amount_remaining===0 && i.amount_paid===2500 ? 'paid':
@@ -59,7 +77,8 @@ export async function inspect(db,api,s,invoice){
   try {
     await errors(db,api,s);
     const summary=await summaryFor(api,s);
-    return await comparePeriod(db,s,{phase:invoice?'preflight':'daily',invoice,summary});
+    const {account,customer,subscription,start,end}=s;
+    return await comparePeriod(db,{account,customer,subscription,start,end,meter,price},{phase:invoice?'preflight':'daily',invoice,summary});
   } catch(err){
     await db`insert into verify_usage.billing_checks(account,evidence)
       values(${s.account},${db.json({status:'quarantine',reason:'incomplete_provider_read',start:s.start,end:s.end})})`;
@@ -80,9 +99,14 @@ export async function sweep(db,api,teams){
       const list=await api('/v1/invoices?customer='+team.customer+'&subscription='+team.subscription+'&limit=100');
       guard(list.has_more===false && list.data.length<=1,'REVIEW_INVOICES');
       const invoice=list.data[0];
-      if(invoice)await syncPayment(db,team,invoice);
+      if(invoice){
+        guard(bound(invoice,team));
+        if(invoice.status==='paid')await verifyPaid(db,api,team,invoice);
+        if(invoice.status!=='draft')guard(await syncPayment(db,team,invoice),'INVOICE_REVIEW');
+      } else guard(Date.now()/1000<team.end,'MISSING_INVOICE');
       const scope={...team,end:invoice?team.end:Math.min(team.end,Math.ceil(Date.now()/60000)*60)};
-      reports.push(await inspect(db,api,scope,invoice?.status==='draft'?invoice:undefined));
+      const report=await inspect(db,api,scope,invoice?.status==='draft'?invoice:undefined);
+      reports.push({...report,providerStatus:invoice?.status??'accruing'});
     } catch {
       await db`insert into verify_usage.billing_checks(account,evidence)
         values(${team.account},${db.json({status:'quarantine',reason:'sweep_failed'})})`;

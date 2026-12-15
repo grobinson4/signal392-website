@@ -600,6 +600,12 @@ test('pilot billing in isolated PostgreSQL', { skip: !port }, async (t) => {
     assert.deepEqual([events.size,declines,payments,credits],[100,1,1,1]);
     const teams=await scopes(db);
     assert.deepEqual((await sweep(db,provider,teams)).map(x=>x.status),['matched','matched']);
+    note.status='void';
+    assert.equal((await sweep(db,provider,teams))[0].status,'quarantine');
+    note.status='issued';
+    invoices.cus_M41.amount_paid=2450;
+    assert.equal((await sweep(db,provider,teams))[0].status,'quarantine');
+    invoices.cus_M41.amount_paid=2500;
     wrong=true;
     const stop=new AbortController();
     let checks;
