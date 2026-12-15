@@ -75,7 +75,7 @@ async function run() {
   const { stripeTest } = await import('./meter.mjs');
   const db = await localDb();
   try {
-    const [lock] = await db`select pg_try_advisory_lock(39203) as acquired`;
+    const [lock] = await db`select pg_try_advisory_lock(${mode==='dashboard'?39204:39203}::bigint) as acquired`;
     if (!lock.acquired) throw Error('SANDBOX_ALREADY_RUNNING');
     for (const [table, file] of [['operations','up.sql'],['meter_outbox','meter-up.sql']]) {
       const [state] = await db`select to_regclass(${'verify_usage.' + table}) as relation`;

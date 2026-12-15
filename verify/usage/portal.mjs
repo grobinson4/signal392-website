@@ -28,7 +28,7 @@ export async function portal(db, agent, ttl=600) {
       if ('http://'+req.headers.host!==origin || req.url!=='/') return deny();
       if(req.method==='GET') return res.end(form);
       if(req.method!=='POST'||req.headers.origin!==origin||
-        req.headers['content-type']!=='application/x-www-form-urlencoded')return deny();
+        req.headers['content-type']?.split(';')[0].trim().toLowerCase()!=='application/x-www-form-urlencoded')return deny();
       let body='';
       for await(const chunk of req){body+=chunk;if(body.length>64)return deny();}
       if(!code || new URLSearchParams(body).get('code')!==code)return deny();
@@ -40,13 +40,15 @@ export async function portal(db, agent, ttl=600) {
     await new Promise((ok,fail)=>server.once('error',fail).listen(0,'127.0.0.1',ok));
   } catch(e){await admin.revoke(fingerprint);throw e;}
   origin='http://127.0.0.1:'+server.address().port;
+  let finish;
+  const closed=new Promise(resolve=>{finish=resolve;});
   const close=async()=>{
     code=null;
     clearTimeout(timer);
     server.close();
     server.closeAllConnections();
-    await admin.revoke(fingerprint);
+    try {await admin.revoke(fingerprint);} finally {finish();}
   };
   const timer=setTimeout(()=>close().catch(()=>{}),ttl*1000);
-  return {origin,code,close,closed:new Promise(resolve=>server.once('close',resolve))};
+  return {origin,code,close,closed};
 }
