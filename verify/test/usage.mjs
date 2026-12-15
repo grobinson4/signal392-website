@@ -624,7 +624,11 @@ test('pilot billing in isolated PostgreSQL', { skip: !port }, async (t) => {
         body:new URLSearchParams({code})});
       assert.equal((await post(view.code,'https://other.invalid')).status,403);
       assert.equal((await post('bad')).status,403);
-      const response=await post(view.code);
+      assert.equal((await post(view.code,'null')).status,403);
+      const login=await fetch(view.origin);
+      assert.equal(login.headers.get('referrer-policy'),'same-origin');
+      await login.text();
+      const response=await post(' '+view.code+' ');
       assert.equal(response.status,200);
       assert.equal(response.headers.get('cache-control'),'no-store');
       const page=await response.text();
@@ -632,6 +636,11 @@ test('pilot billing in isolated PostgreSQL', { skip: !port }, async (t) => {
       assert.equal((page.match(/download=/g)||[]).length,17);
       assert.equal((await post(view.code)).status,403);
     } finally {await view.close();}
+    if(process.env.GITHUB_ACTIONS==='true' && process.platform==='linux'){
+      const {nativeForm}=await import('./helpers/native-form.mjs');
+      const fresh=await portal(db,a.agents[0]);
+      try { await nativeForm(fresh); } finally { await fresh.close(); }
+    }
   });
   await migration('recovery-down');
   await migration('meter-down');

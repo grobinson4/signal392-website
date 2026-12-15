@@ -11,7 +11,7 @@ const form = `<!doctype html><html lang="en"><meta charset="utf-8">
 input,button{font:inherit;padding:.55rem;border:1px solid #37606a;border-radius:.3rem}button{background:#075e58;color:white}</style>
 <strong>Signal392 Verify · Sandbox</strong><h1>View agent usage</h1>
 <form method="post"><label>Temporary pairing code<br><input name="code" type="password"
-required autocomplete="off" maxlength="32"></label> <button>View receipts</button></form></html>`;
+required autocomplete="off" spellcheck="false"></label> <button>View receipts</button></form></html>`;
 
 export async function portal(db, agent, ttl=600) {
   const admin=operator(db);
@@ -20,10 +20,13 @@ export async function portal(db, agent, ttl=600) {
   const server=createServer({maxHeaderSize:4096, requestTimeout:10000},async(req,res)=>{
     res.setHeader('Content-Type','text/html; charset=utf-8');
     res.setHeader('Cache-Control','no-store');
-    res.setHeader('Referrer-Policy','no-referrer');
+    // Native form POSTs can send Origin: null under no-referrer. Retain the
+    // loopback origin on the pairing form only. Keep receipt responses private.
+    res.setHeader('Referrer-Policy',req.method==='GET'?'same-origin':'no-referrer');
     res.setHeader('X-Content-Type-Options','nosniff');
     res.setHeader('Content-Security-Policy',"default-src 'none'; style-src 'unsafe-inline'; frame-ancestors 'none'; form-action 'self'; base-uri 'none'");
-    const deny=()=>res.writeHead(403).end('Access denied');
+    const deny=(reason='Use the exact local address printed by the dashboard command.')=>
+      res.writeHead(403).end('<h1>Access denied</h1><p>'+reason+'</p>');
     try {
       if ('http://'+req.headers.host!==origin || req.url!=='/') return deny();
       if(req.method==='GET') return res.end(form);
@@ -31,10 +34,12 @@ export async function portal(db, agent, ttl=600) {
         req.headers['content-type']?.split(';')[0].trim().toLowerCase()!=='application/x-www-form-urlencoded')return deny();
       let body='';
       for await(const chunk of req){body+=chunk;if(body.length>64)return deny();}
-      if(!code || new URLSearchParams(body).get('code')!==code)return deny();
+      if(!code)return deny('This code has already been used. Restart the dashboard for a new code.');
+      if(new URLSearchParams(body).get('code')?.trim()!==code)
+        return deny('Check the pairing code from this dashboard window and try again.');
       code=null;
       res.end(await usagePage(agents(db),token));
-    } catch {deny();}
+    } catch {res.writeHead(503).end('Unable to load usage. Restart the dashboard and try again.');}
   });
   try {
     await new Promise((ok,fail)=>server.once('error',fail).listen(0,'127.0.0.1',ok));
