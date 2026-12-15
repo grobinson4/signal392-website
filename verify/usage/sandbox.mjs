@@ -7,7 +7,8 @@ import { setTimeout as sleep } from 'node:timers/promises';
 import { pathToFileURL } from 'node:url';
 
 const mode=process.argv[2]??'m3';
-const name = mode==='m5'?'signal392-verify-m5-local':mode==='m3'?'signal392-verify-m3-local':'signal392-verify-m4-local';
+const resume=mode==='m6'&&process.argv[4]==='--resume';
+const name = mode==='m6'?'signal392-verify-m6-local':mode==='m5'?'signal392-verify-m5-local':mode==='m3'?'signal392-verify-m3-local':'signal392-verify-m4-local';
 const label = 'signal392.verify.m3';
 const docker = (...args) => execFileSync('docker', args, {
   encoding: 'utf8', stdio: ['ignore', 'pipe', 'pipe'],
@@ -43,6 +44,7 @@ async function localDb() {
     throw Error('LOCAL_DOCKER_REQUIRED');
   const existing = docker('ps','-a','--filter','name=^/' + name + '$','--format','{{.ID}}');
   if (!existing && mode==='dashboard') throw Error('M4_DATABASE_NOT_FOUND');
+  if (!existing && resume) throw Error('M6_DATABASE_NOT_FOUND');
   if (!existing) {
     console.log('Starting isolated PostgreSQL 16 on loopback.');
     docker('run','-d','--name',name,'--label',label + '=1','-p','127.0.0.1::5432',
@@ -88,7 +90,8 @@ export async function lockWorker(db){
 }
 
 async function run() {
-  if(!['m3','m4','m5','dashboard','monitor','check'].includes(mode))throw Error('INVALID_MODE');
+  if(!['m3','m4','m5','m6','dashboard','monitor','check'].includes(mode))throw Error('INVALID_MODE');
+  if(mode==='m6'&&process.argv[3]!=='--authorize-sandbox-recovery')throw Error('OWNER_AUTHORIZATION_REQUIRED');
   if(mode==='m5'&&process.argv[3]!=='--authorize-sandbox-usd2')throw Error('OWNER_AUTHORIZATION_REQUIRED');
   if (!process.stdin.isTTY) throw Error('INTERACTIVE_TERMINAL_REQUIRED');
   const { acceptance } = await import('./acceptance.mjs');
@@ -104,14 +107,28 @@ async function run() {
       return;
     }
     await lockWorker(db);
+    if(resume){
+      const [schema]=await db`select to_regclass('verify_usage.m6_demo') as demo,
+        to_regclass('verify_usage.direct_attempts') as attempts`;
+      if(!schema.demo||!schema.attempts)throw Error('M6_DATABASE_NOT_FOUND');
+    }
     for (const [table, file] of [['operations','up.sql'],['meter_outbox','meter-up.sql']]) {
       const [state] = await db`select to_regclass(${'verify_usage.' + table}) as relation`;
       if (!state.relation) await db.unsafe(readFileSync(new URL(file,import.meta.url),'utf8')).simple();
     }
-    if(mode==='m5'){
+    if(mode==='m5'||mode==='m6'){
       const [schema]=await db`select to_regclass('verify_usage.direct_demo') as relation`;
       if(!schema.relation)await db.unsafe(readFileSync(new URL('direct-up.sql',import.meta.url),'utf8')).simple();
       const {directPilot,stripePilot}=await import('./direct-pilot.mjs');
+      const [recovery]=await db`select to_regclass('verify_usage.direct_attempts') as relation`;
+      if(!recovery.relation)await db.unsafe(readFileSync(new URL('rescue-up.sql',import.meta.url),'utf8')).simple();
+      if(mode==='m6'){
+        const {rescuePilot}=await import('./rescue-pilot.mjs');
+        console.log(resume?'Resume original M6 sandbox operations. Enter hidden sandbox test key.':'Sandbox only. Two USD 2 operations, one full refund. Enter hidden sandbox test key.');
+        const provider=await stripePilot(await readKey(),fetch,'verify_m6');
+        console.log('M6 sandbox evidence',await rescuePilot(db,provider,console.log,sleep,resume));
+        return;
+      }
       console.log('Signal392 Verify sandbox only. One USD 2 receipt. Enter hidden sandbox test key.');
       const provider=await stripePilot(await readKey());
       console.log('M5 sandbox evidence',await directPilot(db,provider));
@@ -152,6 +169,7 @@ async function run() {
 if (process.argv[1] && pathToFileURL(process.argv[1]).href === import.meta.url)
   run().catch(e => {
     console.error(/^[A-Z0-9_]+$/.test(e.message) ? e.message : 'Check Node dependencies and local Docker.');
+    if(mode==='m6')console.error('Keep the M6 database. Check the original payment and refund before retrying. Never reset a pending attempt.');
     if(e.message==='SANDBOX_ALREADY_RUNNING')
       console.error('Another billing command holds the worker lock. Stop that command with Ctrl+C before retrying.');
     else if(mode==='dashboard')
