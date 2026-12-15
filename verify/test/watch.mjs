@@ -8,7 +8,7 @@ import {Client} from '@modelcontextprotocol/sdk/client/index.js';
 import {StdioClientTransport} from '@modelcontextprotocol/sdk/client/stdio.js';
 import {fileURLToPath} from 'node:url';
 import {webhook} from '../usage/watch.mjs';
-import {publish,snapshot} from '../usage/audit.mjs';
+import {publish,snapshot,explain} from '../usage/audit.mjs';
 
 test('M7 signed loopback wake, stale, altered, replay and live events',async t=>{
   const key='whsec_'+'a'.repeat(32);
@@ -46,7 +46,15 @@ test('M7 redacted dashboard and real MCP stdio read, stale snapshot rejected',as
   const name='verify_sandbox_audit';
   assert.deepEqual((await client.listTools()).tools.map(x=>x.name),[name]);
   const read=()=>client.callTool({name,arguments:{}});
-  assert.deepEqual(JSON.parse((await read()).content[0].text),value);
+  const audit=JSON.parse((await read()).content[0].text);
+  assert.deepEqual(audit,explain(value));
+  assert.deepEqual([audit.netSpend,audit.expectedRemaining,audit.allowanceMatches,audit.refundsRestoreAllowance],[200,600,true,false]);
+  assert.equal(explain({...value,remaining:800}).allowanceMatches,false);
+  assert.equal(explain({...value,held:200}).expectedRemaining,400);
+  assert.equal(explain({...value,cap:100}).expectedRemaining,0);
+  const html=await readFile(join(dir,'audit.html'),'utf8');
+  assert.match(html,/Net spend<b>\$2\.00/);
+  assert.match(html,/Allowance verified/);
   await publish({...value,checkedAt:new Date(0).toISOString()},dir);
   await assert.rejects(snapshot(dir),/STALE/);
   assert.equal((await read()).isError,true);

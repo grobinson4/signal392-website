@@ -4,7 +4,7 @@ import {snapshot} from './audit.mjs';
 
 const server=new McpServer({name:'verify-sandbox',version:'0.1.0'});
 server.registerTool('verify_sandbox_audit',{
-  description:'Read the local Signal392 sandbox payment snapshot. All amounts in USD cents.',
+  description:'Read the local Signal392 sandbox payment snapshot. USD cents. Use allowanceMatches to check the gross cap. Refunds reduce net spend without restoring spending capacity.',
   inputSchema:{},annotations:{readOnlyHint:true,openWorldHint:false,destructiveHint:false}
 },async()=>{
   try{return {content:[{type:'text',text:JSON.stringify(await snapshot())}]};}
