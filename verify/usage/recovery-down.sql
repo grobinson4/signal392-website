@@ -11,5 +11,5 @@ END $$;
 DROP TRIGGER guard_unpaid ON verify_usage.operations;
 DROP FUNCTION verify_usage.block_unpaid();
 DROP VIEW verify_usage.unpaid;
-DROP TABLE verify_usage.billing_checks,verify_usage.billing_events;
+DROP TABLE verify_usage.m4_run,verify_usage.m4_teams,verify_usage.billing_checks,verify_usage.billing_events;
 COMMIT;

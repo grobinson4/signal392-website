@@ -4,7 +4,9 @@ export const eventName = 'verify_receipt_issued';
 export function stripeTest(key, send = fetch) {
   if (!/^(sk|rk)_test_[a-zA-Z0-9]+$/.test(key)) throw Error('SANDBOX_KEY_REQUIRED');
   return async (path, fields, identifier) => {
-    if (!/^\/v1\/[a-zA-Z0-9_/?=&%-]+$/.test(path)) throw Error('BAD_PATH');
+    if (!/^\/v1\/[a-zA-Z0-9_/?=&%-]+$/.test(path) &&
+        !(!fields && /^\/v2\/core\/events\?object_id=mtr_test_[A-Za-z0-9]+$/.test(path)))
+      throw Error('BAD_PATH');
     const headers = { Authorization: 'Bearer ' + key, 'Stripe-Version': '2026-11-18.endive' };
     if (fields) {
       if (!identifier) throw Error('IDEMPOTENCY_REQUIRED');

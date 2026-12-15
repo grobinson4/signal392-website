@@ -536,6 +536,97 @@ test('pilot billing in isolated PostgreSQL', { skip: !port }, async (t) => {
     await api.reserve(b.token,next);
     await work(b.account,next.operation,'failed');
   });
+  await t.test('M4 provider lifecycle, resume, monitor and local portal',async()=>{
+    const {pilot,scopes}=await import('../usage/pilot.mjs');
+    const {meter,price,daily,sweep,inspect}=await import('../usage/monitor.mjs');
+    const {portal}=await import('../usage/portal.mjs');
+    const clocks={},invoices={},events=new Set();
+    let note,declines=0,payments=0,credits=0,wrong=false,thin=[];
+    const test={livemode:false};
+    const provider=async(path,body,key)=>{
+      const url=new URL(path,'https://api.stripe.com'), p=url.pathname;
+      const slot=key?.split('_')[1], customer='cus_M4'+slot;
+      if(p==='/v1/prices/'+price)return {...test,id:price,active:true,currency:'usd',unit_amount:50,
+        product:'prod_VnjfaANjfiHb1a',recurring:{meter,interval:'month',interval_count:1,usage_type:'metered'}};
+      if(p==='/v1/billing/meters/'+meter)return {...test,id:meter,status:'active',event_name:'verify_receipt_issued',
+        default_aggregation:{formula:'sum'},customer_mapping:{event_payload_key:'stripe_customer_id'},value_settings:{event_payload_key:'value'}};
+      if(p==='/v1/test_helpers/test_clocks')return clocks['clock_'+slot]=
+        {...test,id:'clock_'+slot,status:'ready',frozen_time:Number(body.frozen_time)};
+      if(p==='/v1/customers')return {...test,id:customer,test_clock:body.test_clock};
+      if(p==='/v1/subscriptions'){
+        const start=clocks['clock_'+slot].frozen_time,end=start+2592000;
+        invoices[customer]={...test,id:'in_Pilot'+slot,status:'draft',customer,test_clock:'clock_'+slot,
+          subscription:'sub_Pilot'+slot,subtotal:2500,currency:'usd',total:2500,attempt_count:0,
+          lines:{has_more:false,data:[{quantity:50,amount:2500,price:{id:price},period:{start,end}}]}};
+        return {...test,customer,id:'sub_Pilot'+slot,status:'active',
+          items:{data:[{price:{id:price},current_period_start:start,current_period_end:end}]}};
+      }
+      if(p==='/v1/billing/meter_events'){
+        events.add(body.identifier);
+        return {...test,identifier:body.identifier,event_name:body.event_name,
+          payload:{stripe_customer_id:body['payload[stripe_customer_id]'],value:'1'}};
+      }
+      if(p.endsWith('/event_summaries'))return {has_more:false,data:[{...test,meter,aggregated_value:wrong?51:50,
+        start_time:Number(url.searchParams.get('start_time')),end_time:Number(url.searchParams.get('end_time'))}]};
+      if(p==='/v2/core/events')return {data:thin,next_page_url:null};
+      if(p.endsWith('/advance')){clocks['clock_'+slot].frozen_time=Number(body.frozen_time);return {};}
+      if(p.startsWith('/v1/test_helpers/'))return clocks[p.split('/').at(-1)];
+      if(p==='/v1/invoices')return {has_more:false,data:[invoices[url.searchParams.get('customer')]]};
+      const i=invoices.cus_M41;
+      if(p==='/v1/invoices/'+i.id)return {...i};
+      if(p.endsWith('/finalize')){assert.equal(body.auto_advance,'false');i.status='open';return i;}
+      if(p.endsWith('/attach'))return {...test,id:p.includes('Fail')?'pm_bad':'pm_ok',customer:body.customer};
+      if(p.endsWith('/pay')){
+        i.attempted=true;i.attempt_count++;
+        if(body.payment_method==='pm_bad'){
+          i.amount_remaining=2500;declines++;throw Error('STRIPE_HTTP_402');
+        }
+        payments++;i.amount_remaining=0;i.amount_paid=2500;i.status='paid';return i;
+      }
+      if(p==='/v1/credit_notes'&&!body)return {has_more:false,data:note?[note]:[]};
+      if(p==='/v1/credit_notes'){
+        credits++;assert.equal(body.credit_amount,'50');
+        return note={...test,id:'cn_pilot',amount:50,currency:'usd',invoice:i.id,status:'issued',
+          metadata:{operation:body['metadata[operation]'],pilot:'verify_m4'},customer:i.customer,
+          customer_balance_transaction:'cbtxn_fixture'};
+      }
+      if(p==='/v1/credit_notes/cn_pilot')return note;
+      throw Error('Unexpected call '+p);
+    };
+    const fail=async()=>{throw Error('unexpected poll');};
+    const result=await pilot(db,provider,fail);
+    assert.equal(result.subtotalCents,5000);
+    assert.deepEqual(await pilot(db,provider,fail),result);
+    assert.deepEqual([events.size,declines,payments,credits],[100,1,1,1]);
+    const teams=await scopes(db);
+    assert.deepEqual((await sweep(db,provider,teams)).map(x=>x.status),['matched','matched']);
+    wrong=true;
+    const stop=new AbortController();
+    let checks;
+    await daily(db,provider,teams,stop.signal,r=>{checks=r;},async ms=>{
+      assert.ok(ms>0&&ms<=86400000);stop.abort();
+    });
+    assert.deepEqual(checks.map(x=>x.status),['quarantine','quarantine']);
+    wrong=false;
+    thin=[{...test,id:'evt_Partial',type:'v1.billing.meter.error_report_triggered',created:new Date().toISOString(),
+      related_object:{id:meter},data:{reason:{error_count:1,error_types:[]}}}];
+    await assert.rejects(inspect(db,provider,teams[0]),/PARTIAL_ERROR/);
+    const [a]=teams;
+    const view=await portal(db,a.agents[0]);
+    try {
+      const post=(code,origin=view.origin)=>fetch(view.origin,{method:'POST',headers:{origin},
+        body:new URLSearchParams({code})});
+      assert.equal((await post(view.code,'https://other.invalid')).status,403);
+      assert.equal((await post('bad')).status,403);
+      const response=await post(view.code);
+      assert.equal(response.status,200);
+      assert.equal(response.headers.get('cache-control'),'no-store');
+      const page=await response.text();
+      assert.ok(page.includes(a.agents[0])&&!page.includes(a.agents[1]));
+      assert.equal((page.match(/download=/g)||[]).length,17);
+      assert.equal((await post(view.code)).status,403);
+    } finally {await view.close();}
+  });
   await migration('recovery-down');
   await migration('meter-down');
   await migration('down');

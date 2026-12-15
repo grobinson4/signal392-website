@@ -36,4 +36,11 @@ END $$;
 CREATE TRIGGER guard_unpaid BEFORE INSERT OR UPDATE OF state ON verify_usage.operations
  FOR EACH ROW EXECUTE FUNCTION verify_usage.block_unpaid();
 REVOKE ALL ON FUNCTION verify_usage.block_unpaid() FROM PUBLIC;
+CREATE TABLE verify_usage.m4_run (
+ singleton boolean PRIMARY KEY CHECK(singleton),run uuid UNIQUE NOT NULL,frozen bigint NOT NULL
+);
+CREATE TABLE verify_usage.m4_teams (
+ slot int PRIMARY KEY CHECK (slot IN (1,2)),scope jsonb NOT NULL,draft text UNIQUE
+);
+REVOKE ALL ON verify_usage.m4_run,verify_usage.m4_teams FROM PUBLIC;
 COMMIT;

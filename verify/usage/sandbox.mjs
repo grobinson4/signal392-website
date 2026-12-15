@@ -6,7 +6,8 @@ import { readFileSync } from 'node:fs';
 import { setTimeout as sleep } from 'node:timers/promises';
 import { pathToFileURL } from 'node:url';
 
-const name = 'signal392-verify-m3-local';
+const mode=process.argv[2]??'m3';
+const name = mode==='m3'?'signal392-verify-m3-local':'signal392-verify-m4-local';
 const label = 'signal392.verify.m3';
 const docker = (...args) => execFileSync('docker', args, {
   encoding: 'utf8', stdio: ['ignore', 'pipe', 'pipe'],
@@ -68,16 +69,47 @@ async function localDb() {
 }
 
 async function run() {
+  if(!['m3','m4','dashboard','monitor','check'].includes(mode))throw Error('INVALID_MODE');
   if (!process.stdin.isTTY) throw Error('INTERACTIVE_TERMINAL_REQUIRED');
   const { acceptance } = await import('./acceptance.mjs');
   const { stripeTest } = await import('./meter.mjs');
   const db = await localDb();
   try {
     const [lock] = await db`select pg_try_advisory_lock(39203) as acquired`;
-    if (!lock.acquired) throw Error('M3_ALREADY_RUNNING');
+    if (!lock.acquired) throw Error('SANDBOX_ALREADY_RUNNING');
     for (const [table, file] of [['operations','up.sql'],['meter_outbox','meter-up.sql']]) {
       const [state] = await db`select to_regclass(${'verify_usage.' + table}) as relation`;
       if (!state.relation) await db.unsafe(readFileSync(new URL(file,import.meta.url),'utf8')).simple();
+    }
+    if(mode!=='m3'){
+      const [schema]=await db`select to_regclass('verify_usage.billing_events') as relation`;
+      if(!schema.relation)await db.unsafe(readFileSync(new URL('recovery-up.sql',import.meta.url),'utf8')).simple();
+      const {pilot,scopes}=await import('./pilot.mjs');
+      const {daily,sweep}=await import('./monitor.mjs');
+      const teams=await scopes(db);
+      if(mode==='dashboard'){
+        const team=teams.find(t=>t.slot===Number(process.argv[3]??1));
+        const agent=team?.agents[Number(process.argv[4]??1)-1];
+        if(!agent)throw Error('SELECT_EXISTING_TEAM_AND_AGENT');
+        const {portal}=await import('./portal.mjs');
+        const view=await portal(db,agent);
+        console.log('Local agent dashboard',view.origin,'Single-use code for 10 minutes',view.code);
+        const stop=()=>view.close().catch(()=>{});
+        process.once('SIGINT',stop);
+        await view.closed;
+        return;
+      }
+      if(mode!=='m4'&&teams.length!==2)throw Error('RUN_M4_FIRST');
+      console.log('Enter the Signal392 sandbox test key locally (hidden), then press Enter.');
+      const stripe=stripeTest(await readKey());
+      if(mode==='m4')console.log('M4 sandbox evidence',await pilot(db,stripe));
+      else if(mode==='check')console.log(await sweep(db,stripe,teams));
+      else {
+        const controller=new AbortController();
+        process.once('SIGINT',()=>controller.abort());
+        await daily(db,stripe,teams,controller.signal);
+      }
+      return;
     }
     console.log('Enter the Signal392 sandbox test key locally (hidden), then press Enter.');
     const api = stripeTest(await readKey());
