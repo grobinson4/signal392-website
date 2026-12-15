@@ -8,9 +8,15 @@ function check(ok){if(!ok)throw Error('M6_REVIEW_REQUIRED');}
 
 // One pair of synthetic operations per database. Never use a second operation
 // for an uncertain payment, even when Stripe search has not caught up.
-export async function rescuePilot(db,provider,trace=console.log,pause=sleep){
+export async function rescuePilot(db,provider,trace=console.log,pause=sleep,resume=false){
   const admin=operator(db);
   let [demo]=await db`select * from verify_usage.m6_demo`;
+  if(resume){
+    if(!demo)throw Error('M6_ATTEMPT_NOT_FOUND');
+    const [original]=await db`select 1 from verify_usage.direct_attempts
+      where account=${demo.account} and operation=${demo.deliver}`;
+    if(!original)throw Error('M6_ATTEMPT_NOT_FOUND');
+  }
   if(!demo){
     const account=await admin.enroll({customer:'cus_VerifyM6Pilot',route:'direct',monthly:1000,proAccess:'excluded'});
     const agent=await admin.agent(account,{perCall:200,daily:1000});
@@ -43,7 +49,7 @@ export async function rescuePilot(db,provider,trace=console.log,pause=sleep){
     for(const operation of [deliver,refund]){
       current=operation;
       const input={operation,result:'MATCH',digest:createHash('sha256').update('M6 '+operation).digest('hex')};
-      const first=await buyer.purchase(input);
+      const first=resume&&operation===deliver?await buyer.status(operation):await buyer.purchase(input);
       check(['pending','issued','refunded'].includes(first.state));
       const expected=operation===deliver?'issued':'refunded';
       let state=first.state;
@@ -54,7 +60,7 @@ export async function rescuePilot(db,provider,trace=console.log,pause=sleep){
       if(state==='pending')throw Error('M6_PENDING_KEEP_DATABASE');
       check(state===expected);
       const result=await buyer.status(operation);
-      const retry=await buyer.purchase(input);
+      const retry=resume&&operation===deliver?await buyer.status(operation):await buyer.purchase(input);
       check(result.state===expected && retry.state===expected);
       if(operation===deliver){
         check(result.receipt.id===retry.receipt.id && verify(null,Buffer.from(result.receipt.payload),
@@ -66,9 +72,19 @@ export async function rescuePilot(db,provider,trace=console.log,pause=sleep){
       const [record]=await db`select p.payment,p.binding,r.refund,r.status from verify_usage.direct_payments p
         left join verify_usage.direct_refunds r using(account,operation)
         where p.account=${account} and p.operation=${operation}`;
-      const list=await provider.find(record.binding);
-      if(list.data.length===0)throw Error('M6_PENDING_KEEP_DATABASE');
-      check(list.has_more===false&&list.data.length===1&&list.data[0].id===record.payment);
+      // A previously visible intent can be absent on the next search.
+      // Poll only the read endpoint. Never retry a charge to fill a search gap.
+      for(let n=1;;n++){
+        const list=await provider.find(record.binding);
+        check(list.has_more===false);
+        if(list.data.length){
+          check(list.data.length===1&&list.data[0].id===record.payment);
+          break;
+        }
+        if(n===15)throw Error('M6_SEARCH_PENDING_KEEP_DATABASE');
+        if(n===1)trace('Waiting for Stripe sandbox payment search');
+        await pause(5000);
+      }
       const notes=await provider.refunds(record.payment);
       check(notes.has_more===false && (operation===deliver?notes.data.length===0:
         notes.data.length===1&&notes.data[0].id===record.refund&&notes.data[0].status==='succeeded'

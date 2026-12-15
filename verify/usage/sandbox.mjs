@@ -7,6 +7,7 @@ import { setTimeout as sleep } from 'node:timers/promises';
 import { pathToFileURL } from 'node:url';
 
 const mode=process.argv[2]??'m3';
+const resume=mode==='m6'&&process.argv[4]==='--resume';
 const name = mode==='m6'?'signal392-verify-m6-local':mode==='m5'?'signal392-verify-m5-local':mode==='m3'?'signal392-verify-m3-local':'signal392-verify-m4-local';
 const label = 'signal392.verify.m3';
 const docker = (...args) => execFileSync('docker', args, {
@@ -43,6 +44,7 @@ async function localDb() {
     throw Error('LOCAL_DOCKER_REQUIRED');
   const existing = docker('ps','-a','--filter','name=^/' + name + '$','--format','{{.ID}}');
   if (!existing && mode==='dashboard') throw Error('M4_DATABASE_NOT_FOUND');
+  if (!existing && resume) throw Error('M6_DATABASE_NOT_FOUND');
   if (!existing) {
     console.log('Starting isolated PostgreSQL 16 on loopback.');
     docker('run','-d','--name',name,'--label',label + '=1','-p','127.0.0.1::5432',
@@ -105,6 +107,11 @@ async function run() {
       return;
     }
     await lockWorker(db);
+    if(resume){
+      const [schema]=await db`select to_regclass('verify_usage.m6_demo') as demo,
+        to_regclass('verify_usage.direct_attempts') as attempts`;
+      if(!schema.demo||!schema.attempts)throw Error('M6_DATABASE_NOT_FOUND');
+    }
     for (const [table, file] of [['operations','up.sql'],['meter_outbox','meter-up.sql']]) {
       const [state] = await db`select to_regclass(${'verify_usage.' + table}) as relation`;
       if (!state.relation) await db.unsafe(readFileSync(new URL(file,import.meta.url),'utf8')).simple();
@@ -117,9 +124,9 @@ async function run() {
       if(!recovery.relation)await db.unsafe(readFileSync(new URL('rescue-up.sql',import.meta.url),'utf8')).simple();
       if(mode==='m6'){
         const {rescuePilot}=await import('./rescue-pilot.mjs');
-        console.log('Sandbox only. Two USD 2 operations, one full refund. Enter hidden sandbox test key.');
+        console.log(resume?'Resume original M6 sandbox operations. Enter hidden sandbox test key.':'Sandbox only. Two USD 2 operations, one full refund. Enter hidden sandbox test key.');
         const provider=await stripePilot(await readKey(),fetch,'verify_m6');
-        console.log('M6 sandbox evidence',await rescuePilot(db,provider));
+        console.log('M6 sandbox evidence',await rescuePilot(db,provider,console.log,sleep,resume));
         return;
       }
       console.log('Signal392 Verify sandbox only. One USD 2 receipt. Enter hidden sandbox test key.');

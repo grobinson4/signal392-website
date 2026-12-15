@@ -32,9 +32,21 @@ export async function recoveryTests({db,t,admin,api,setup,request,privateKey}){
   };
   await t.test('M6 lost charge reply, interrupted delivery, refund, budget and safe restart',async t=>{
     const trace=[];
-    const run=()=>rescuePilot(db,provider,(...args)=>trace.push(args),async()=>{throw Error('unexpected poll');});
-    const first=await run();
-    assert.deepEqual(await run(),first);
+    let searches=0,waits=0;
+    const lagged={...provider,find:async binding=>{
+      searches++;
+      if(searches>1&&searches<=17)return {has_more:false,data:[]};
+      return provider.find(binding);
+    }};
+    const run=(resume=false)=>rescuePilot(db,lagged,(...args)=>trace.push(args),async()=>{waits++;},resume);
+    await assert.rejects(run(true),/M6_ATTEMPT_NOT_FOUND/);
+    await assert.rejects(run(),/M6_SEARCH_PENDING_KEEP_DATABASE/);
+    assert.deepEqual([payments.length,grants,refundCalls,waits],[1,1,0,14]);
+    const ambiguous={...provider,find:async()=>({has_more:false,data:[payments[0],payments[0]]})};
+    await assert.rejects(rescuePilot(db,ambiguous,()=>{},async()=>assert.fail(),true),/M6_REVIEW_REQUIRED/);
+    const first=await run(true);
+    assert.equal(waits,15);
+    assert.deepEqual(await run(true),first);
     assert.deepEqual([payments.length,refundCalls,grants],[2,1,2]);
     assert.equal(first.evidence[1].receipt,null);
     assert.equal(first.pilotRemaining,600);
