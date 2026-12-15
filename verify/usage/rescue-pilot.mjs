@@ -83,6 +83,6 @@ export async function rescuePilot(db,provider,trace=console.log,pause=sleep){
       (select count(*)::int from verify_usage.meter_outbox where account=${account}) as metered
       from verify_usage.operations where account=${account}`;
     check(audit.operations===2&&audit.spent===200&&audit.refunded===200&&audit.metered===0);
-    return {sandbox:true,evidence,audit,pilotRemaining:1000-audit.spent};
+    return {sandbox:true,evidence,audit,pilotRemaining:1000-audit.spent-audit.refunded};
   }finally{await endpoint?.close();await admin.revoke(credential.fingerprint);}
 }

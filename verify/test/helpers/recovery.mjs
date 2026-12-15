@@ -37,7 +37,7 @@ export async function recoveryTests({db,t,admin,api,setup,request,privateKey}){
     assert.deepEqual(await run(),first);
     assert.deepEqual([payments.length,refundCalls,grants],[2,1,2]);
     assert.equal(first.evidence[1].receipt,null);
-    assert.equal(first.pilotRemaining,800);
+    assert.equal(first.pilotRemaining,600);
     assert.ok(!JSON.stringify(trace).includes('spt_'));
     t.diagnostic(JSON.stringify({trace,audit:first.audit,refund:first.evidence[1].refund,grants,refundCalls}));
   });
@@ -91,6 +91,22 @@ export async function recoveryTests({db,t,admin,api,setup,request,privateKey}){
     assert.equal(await x.recoverOne(),'failed');
     assert.equal((await api.read(x.a.token,x.r.operation)).state,'failed');
   });
+  await t.test('M6 pending refund blocks issuance and preserves the hold until confirmed',async()=>{
+    const x=await scenario();
+    await x.post(x.challenge,await provider.wallet());
+    const pending={...provider,retrieveRefund:async id=>({...await provider.retrieveRefund(id),status:'pending'})};
+    const before=refundCalls;
+    assert.equal(await recover(db,privateKey,pending,x.a.account,x.r.operation,{unrecoverable:true}),'pending');
+    assert.equal((await api.read(x.a.token,x.r.operation)).state,'pending');
+    const [audit]=await db`select deadline>now()+interval '22 hours' and deadline<=now()+interval '23 hours' as timely
+      from verify_usage.direct_attempts where account=${x.a.account}`;
+    assert.equal(audit.timely,true);
+    const work=sandboxWorker(db,privateKey);
+    await assert.rejects(work(x.a.account,x.r.operation,'paid','sim_m5_'+payments.at(-1).metadata.verify_binding),
+      /DELIVERY_BLOCKED/);
+    assert.equal(await x.recoverOne(),'refunded');
+    assert.equal(refundCalls,before+1);
+  });
   await t.test('M6 deadline refund survives lost acknowledgement, retries and stale workers',async()=>{
     const x=await scenario();
     await x.post(x.challenge,await provider.wallet());
@@ -104,7 +120,9 @@ export async function recoveryTests({db,t,admin,api,setup,request,privateKey}){
       /DELIVERY_BLOCKED/);
     const states=await Promise.all(Array.from({length:6},()=>x.recoverOne()));
     assert.ok(states.every(s=>s==='refunded'));
-    assert.equal(refundCalls,2);
+    assert.equal(refundCalls,3);
+    for(let n=0;n<4;n++)await api.reserve(x.a.token,request());
+    await assert.rejects(api.reserve(x.a.token,request()),/PILOT_LIMIT/);
     const item=await x.handler('GET','/v1/receipts/'+x.r.operation,x.a.token);
     assert.equal(item.body.receipt,undefined);
     assert.deepEqual(item.body.notifications.map(n=>n.kind),['refund_requested','refunded']);

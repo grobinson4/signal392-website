@@ -12,9 +12,9 @@ export async function remember(db,a,o,id){
     where account=${a} and operation=${o} and (payment is null or payment=${id}) returning payment`;
   requireSafe(row);
 }
-function validate(p,id,binding){
+function validate(p,id,binding,pilot='verify_m5'){
   requireSafe(p.id===id && p.livemode===false && p.currency==='usd' && p.amount===200 &&
-    p.metadata?.verify_binding===binding && p.metadata.pilot==='verify_m5');
+    p.metadata?.verify_binding===binding && p.metadata.pilot===pilot);
 }
 
 export async function recover(db,key,provider,a,o,{unrecoverable=false}={}){
@@ -33,12 +33,12 @@ export async function recover(db,key,provider,a,o,{unrecoverable=false}={}){
     requireSafe(/^pi_[A-Za-z0-9]+$/.test(id));
   }
   let p=await provider.retrieve(id);
-  validate(p,id,binding);
+  validate(p,id,binding,provider.pilot);
   await remember(db,a,o,id);
   if(p.status==='requires_payment_method'&&p.amount_received===0&&provider.cancel){
     await provider.cancel(id,binding);
     p=await provider.retrieve(id);
-    validate(p,id,binding);
+    validate(p,id,binding,provider.pilot);
   }
   if(p.status==='canceled'&&p.amount_received===0){
     return db.begin(async tx=>{

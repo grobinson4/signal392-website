@@ -163,7 +163,8 @@ export function agents(db) {
         const [usage] = await tx`select
         coalesce(sum(cents) filter(where agent=${g.id} and (settled is null or settled>=date_trunc('day',statement_timestamp(),'UTC'))),0)::int as daily,
         coalesce(sum(cents) filter(where settled is null or settled>=date_trunc('month',statement_timestamp(),'UTC')),0)::int as monthly,
-        coalesce(sum(cents) filter(where route='direct'),0)::int as pilot
+        (select coalesce(sum(cents),0)::int from verify_usage.operations
+          where account=${a.id} and route='direct' and state in ('reserved','pending','issued','refunded')) as pilot
         from verify_usage.operations where account=${a.id} and state in ('reserved','pending','issued')`;
         if (usage.daily + q.cents > g.daily) reject('DAY_LIMIT');
         if (usage.monthly + q.cents > a.monthly) reject('MONTH_LIMIT');

@@ -725,6 +725,24 @@ test('pilot billing in isolated PostgreSQL', { skip: !port }, async (t) => {
     const grant=await adapter.wallet({expires:Date.now()+300000});
     await assert.rejects(adapter.retrieve(await adapter.charge(grant,'a'.repeat(64))),/LIVE_RESPONSE/);
     assert.equal(paths.length,4);
+    const providerCalls=[];
+    const rescueAdapter=await stripePilot('sk_test_dummy',async(url,opts)=>{
+      const path=new URL(url).pathname;
+      if(path==='/v1/account')return Response.json({id:merchant});
+      providerCalls.push(path);
+      if(path==='/v1/payment_intents'){
+        assert.equal(opts.body.get('metadata[pilot]'),'verify_m6');
+        return Response.json({error:{payment_intent:{id:'pi_declined',livemode:false}}},{status:402});
+      }
+      assert.equal(path,'/v1/refunds');
+      assert.equal(opts.body.get('amount'),'200');
+      assert.equal(opts.body.get('payment_intent'),'pi_original');
+      assert.equal(opts.headers['Idempotency-Key'],'verify_refund_'+'a'.repeat(64));
+      return Response.json({id:'re_adapter'});
+    },'verify_m6');
+    assert.equal(await rescueAdapter.charge('spt_test','a'.repeat(64)),'pi_declined');
+    assert.equal((await rescueAdapter.refund('pi_original','a'.repeat(64))).id,'re_adapter');
+    assert.deepEqual(providerCalls,['/v1/payment_intents','/v1/refunds']);
     const a=await setup('direct');
     const [{customer}]=await db`select customer from verify_usage.accounts where id=${a.account}`;
     const m={authorized:true,merchant,service:offer.service,customer,account:a.account,agent:a.agent,

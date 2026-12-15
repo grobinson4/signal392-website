@@ -118,7 +118,7 @@ async function run() {
       if(mode==='m6'){
         const {rescuePilot}=await import('./rescue-pilot.mjs');
         console.log('Sandbox only. Two USD 2 operations, one full refund. Enter hidden sandbox test key.');
-        const provider=await stripePilot(await readKey());
+        const provider=await stripePilot(await readKey(),fetch,'verify_m6');
         console.log('M6 sandbox evidence',await rescuePilot(db,provider));
         return;
       }

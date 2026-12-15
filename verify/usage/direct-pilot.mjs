@@ -3,7 +3,8 @@ import {operator} from './service.mjs';
 import {client,directHandler,listen,merchant,offer} from './direct.mjs';
 
 // Only the dedicated test account and Stripe's sandbox helper are supported.
-export async function stripePilot(key,send=fetch){
+export async function stripePilot(key,send=fetch,pilot='verify_m5'){
+  if(!['verify_m5','verify_m6'].includes(pilot))throw Error('INVALID_PILOT');
   if(!/^(sk|rk)_test_[A-Za-z0-9]+$/.test(key))throw Error('SANDBOX_KEY_REQUIRED');
   async function request(path,fields,id){
     const headers={Authorization:'Bearer '+key,'Stripe-Version':'2026-09-30.preview'};
@@ -24,6 +25,7 @@ export async function stripePilot(key,send=fetch){
   }
   if((await request('account')).id!==merchant)throw Error('WRONG_SANDBOX');
   return {
+    pilot,
     async wallet(q){
       const result=await request('test_helpers/shared_payment/granted_tokens',{
         payment_method:'pm_card_visa','usage_limits[currency]':'usd','usage_limits[max_amount]':'200',
@@ -35,7 +37,7 @@ export async function stripePilot(key,send=fetch){
     async charge(spt,binding){
       const p=await request('payment_intents',{amount:'200',currency:'usd',confirm:'true',
         'payment_method_data[shared_payment_granted_token]':spt,
-        'metadata[verify_binding]':binding,'metadata[pilot]':'verify_m5'},'verify_m5_'+binding);
+        'metadata[verify_binding]':binding,'metadata[pilot]':pilot},pilot+'_'+binding);
       return p.id;
     },
     retrieve:id=>request('payment_intents/'+id+'?expand%5B%5D=latest_charge'),

@@ -67,7 +67,7 @@ export function directHandler(db,privateKey,provider,mandate){
       if(item){
         const proofHash=createHash('sha256').update(spt).digest('hex');
         const [accepted]=await tx`insert into verify_usage.direct_attempts(account,operation,proof,deadline)
-          values(${who.account},${r.operation},${proofHash},clock_timestamp()+${policy.refundHours}*interval '1 hour')
+          values(${who.account},${r.operation},${proofHash},clock_timestamp()+${policy.refundHours-1}*interval '1 hour')
           on conflict do nothing returning operation`;
         if(!accepted)reject('CONFLICT');
       }
