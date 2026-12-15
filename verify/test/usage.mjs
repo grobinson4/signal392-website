@@ -688,12 +688,42 @@ test('pilot billing in isolated PostgreSQL', { skip: !port }, async (t) => {
     assert.equal(result.signature,'verified');
     assert.deepEqual(trace.map(x=>x[2]),[200,402,200,200]);
     assert.equal(result.metered,0);
-    assert.equal((await directPilot(db,fake,()=>{})).payment,result.payment);
+    const replay=await directPilot(db,fake,()=>{});
+    assert.equal(replay.payment,result.payment);
+    assert.equal(replay.replayed,true);
+    assert.equal(replay.signature,'verified');
     assert.deepEqual([grants,charges],[1,1]);
     assert.ok(!JSON.stringify({trace,result}).includes('spt_'));
     t.diagnostic(JSON.stringify({trace,payment:result.payment,charges,metered:result.metered}));
     await assert.rejects(stripePilot('sk_live_dummy'),/SANDBOX_KEY_REQUIRED/);
     await assert.rejects(stripePilot('sk_test_dummy',async()=>Response.json({id:'acct_other'})),/WRONG_SANDBOX/);
+    const paths=[];
+    const adapter=await stripePilot('sk_test_dummy',async(url,options)=>{
+      const p=new URL(url);
+      assert.equal(p.origin,'https://api.stripe.com');
+      assert.equal(options.redirect,'error');
+      paths.push(p.pathname);
+      const body=options.body;
+      if(p.pathname==='/v1/account')return Response.json({id:merchant});
+      if(p.pathname==='/v1/test_helpers/shared_payment/granted_tokens'){
+        assert.equal(body.get('usage_limits[max_amount]'),'200');
+        assert.equal(body.get('usage_limits[currency]'),'usd');
+        assert.equal(body.get('payment_method'),'pm_card_visa');
+        return Response.json({id:'spt_fixture'});
+      }
+      if(p.pathname==='/v1/payment_intents'){
+        assert.equal(body.get('confirm'),'true');
+        assert.equal(body.get('amount'),'200');
+        assert.equal(body.get('payment_method_data[shared_payment_granted_token]'),'spt_fixture');
+        assert.equal(options.headers['Idempotency-Key'],'verify_m5_'+body.get('metadata[verify_binding]'));
+        return Response.json({id:'pi_adapter'});
+      }
+      assert.equal(p.pathname,'/v1/payment_intents/pi_adapter');
+      return Response.json({livemode:true});
+    });
+    const grant=await adapter.wallet({expires:Date.now()+300000});
+    await assert.rejects(adapter.retrieve(await adapter.charge(grant,'a'.repeat(64))),/LIVE_RESPONSE/);
+    assert.equal(paths.length,4);
     const a=await setup('direct');
     const [{customer}]=await db`select customer from verify_usage.accounts where id=${a.account}`;
     const m={authorized:true,merchant,service:offer.service,customer,account:a.account,agent:a.agent,

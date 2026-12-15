@@ -11,6 +11,7 @@ CREATE TABLE verify_usage.direct_payments(
 CREATE TABLE verify_usage.direct_demo(
  singleton boolean PRIMARY KEY CHECK(singleton),
  account uuid NOT NULL, agent uuid NOT NULL, operation uuid NOT NULL,
+ public_key text,
  FOREIGN KEY(account,agent) REFERENCES verify_usage.agents(account,id)
 );
 REVOKE ALL ON verify_usage.direct_payments, verify_usage.direct_demo FROM PUBLIC;

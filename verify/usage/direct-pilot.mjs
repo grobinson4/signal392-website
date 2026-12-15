@@ -43,13 +43,25 @@ export async function directPilot(db,provider,trace=console.log){
     const agent=await admin.agent(account,{perCall:200,daily:1000});
     [demo]=await db`insert into verify_usage.direct_demo values(true,${account},${agent},${randomUUID()}) returning *`;
   }
-  const {account,agent,operation}=demo;
+  const {account,agent}=demo;
+  const {privateKey,publicKey}=generateKeyPairSync('ed25519');
+  const [prior]=await db`select state,attempted,deadline<=clock_timestamp() as expired
+    from verify_usage.operations where account=${account} and operation=${demo.operation}`;
+  // Only a hold that expired before any external attempt can be replaced.
+  if(prior?.expired && !prior.attempted && ['reserved','failed'].includes(prior.state)){
+    [demo]=await db`update verify_usage.direct_demo set operation=${randomUUID()}
+      where singleton and operation=${demo.operation} returning *`;
+  }
+  const {operation}=demo;
+  if(!prior?.attempted){
+    demo.public_key=publicKey.export({type:'spki',format:'pem'});
+    await db`update verify_usage.direct_demo set public_key=${demo.public_key} where singleton`;
+  }
   const mandate={authorized:true,merchant,service:offer.service,currency:'USD',account,agent,
     customer:'cus_VerifyM5Pilot',call:200,daily:1000,pilot:1000,expires:Date.now()+300000};
   const {token,fingerprint}=await admin.issue(agent,'issue',600);
   let endpoint;
   try{
-    const {privateKey,publicKey}=generateKeyPairSync('ed25519');
     endpoint=await listen(directHandler(db,privateKey,provider,mandate));
     const api=client(endpoint.origin,token,mandate,provider.wallet,trace);
     const input={operation,digest:createHash('sha256').update('Verify M5 synthetic MATCH report').digest('hex'),result:'MATCH'};
@@ -61,13 +73,18 @@ export async function directPilot(db,provider,trace=console.log){
     const receipt=stored.receipt;
     if(result.receipt.id!==receipt.id||stored.paymentReceipt.payment!==result.paymentReceipt.payment)
       throw Error('INCONSISTENT_DELIVERY');
-    if(before?.state!=='issued'&&!verify(null,Buffer.from(receipt.payload),publicKey,Buffer.from(receipt.signature,'base64')))
+    if(!verify(null,Buffer.from(receipt.payload),demo.public_key,Buffer.from(receipt.signature,'base64')))
       throw Error('BAD_SIGNATURE');
+    const signed=JSON.parse(receipt.payload);
+    if(signed.operation!==operation||signed.agent!==agent||signed.account!==account||
+       signed.digest!==input.digest||signed.result!==input.result||signed.receipt!==receipt.id||
+       signed.test!==true||signed.route!=='direct'||signed.cents!==200||signed.currency!=='USD')
+      throw Error('BAD_RECEIPT_BINDING');
     const [counts]=await db`select
       (select count(*)::int from verify_usage.direct_payments where account=${account}) as payments,
       (select count(*)::int from verify_usage.meter_outbox where account=${account}) as metered`;
     if(counts.payments!==1||counts.metered!==0)throw Error('DIRECT_REVIEW');
     return {sandbox:true,operation,receipt:receipt.id,payment:stored.paymentReceipt.payment,
-      cents:stored.cents,signature:before?.state==='issued'?'stored':'verified',...counts};
+      cents:stored.cents,signature:'verified',replayed:before?.state==='issued',...counts};
   }finally{await endpoint?.close();await admin.revoke(fingerprint);}
 }
