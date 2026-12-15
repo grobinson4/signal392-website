@@ -63,7 +63,7 @@ export async function scan(db,provider,authorize=false){
     join verify_usage.accounts a on a.id=d.account where a.route='direct'`;
   if(!demo)throw Error('M6_DATABASE_NOT_FOUND');
   const {account,deliver,refund}=demo;
-  const rows=await db`select o.operation,o.state,o.cents,x.payment,x.deadline<=now() as overdue,
+  const rows=await db`select o.operation,o.state,o.cents,o.provider_ref,o.digest,o.result,o.agent,x.payment,x.deadline<=now() as overdue,
       p.binding,r.refund,r.status,o.payload,o.signature,o.receipt_id
     from verify_usage.operations o left join verify_usage.direct_attempts x using(account,operation)
     left join verify_usage.direct_payments p using(account,operation)
@@ -73,7 +73,7 @@ export async function scan(db,provider,authorize=false){
   let gross=0,refunded=0,held=0;
   for(const row of rows){
     const o=row.operation;
-    if(![deliver,refund].includes(o)||row.cents!==200)throw Error('UNEXPECTED_OPERATION');
+    if(![deliver,refund].includes(o)||row.cents!==200||row.agent!==demo.agent)throw Error('UNEXPECTED_OPERATION');
     let health='review';
     try{
       if(row.state==='pending'&&authorize){
@@ -92,7 +92,7 @@ export async function scan(db,provider,authorize=false){
         const c=intent.latest_charge;
         const list=await provider.find(row.binding);
         const notes=await provider.refunds(row.payment);
-        const valid=intent.id===row.payment&&intent.status==='succeeded'&&intent.livemode===false&&
+        const valid=row.provider_ref==='sim_m5_'+row.binding&&intent.id===row.payment&&intent.status==='succeeded'&&intent.livemode===false&&
           intent.amount===200&&intent.amount_received===200&&intent.currency==='usd'&&
           intent.metadata.pilot===provider.pilot&&intent.metadata.verify_binding===row.binding&&
           c.payment_intent===row.payment&&c.livemode===false&&c.paid===true&&c.disputed===false&&
@@ -102,7 +102,8 @@ export async function scan(db,provider,authorize=false){
             verify(null,Buffer.from(row.payload),demo.public_key,Buffer.from(row.signature,'base64'))){
             const signed=JSON.parse(row.payload);
             if(signed.operation===o&&signed.account===account&&signed.agent===demo.agent&&
-              signed.test===true&&signed.cents===200)health='verified';
+              signed.receipt===row.receipt_id&&signed.digest===row.digest&&signed.result===row.result&&
+              signed.route==='direct'&&signed.test===true&&signed.cents===200)health='verified';
           }
           const note=notes.data[0];
           if(row.state==='refunded'&&row.status==='succeeded'&&c.amount_refunded===200&&

@@ -1,3 +1,4 @@
+import {monitor7} from '../../usage/monitor7.mjs';
 import {scan,lowerCap} from '../../usage/watch.mjs';
 import assert from 'node:assert/strict';
 import {merchant,offer,directHandler} from '../../usage/direct.mjs';
@@ -147,6 +148,15 @@ export async function recoveryTests({db,t,admin,api,setup,request,privateKey}){
       return {...p,metadata:{...p.metadata,pilot:'verify_m6'}};
     }};
     const before=[grants,refundCalls,payments.length];
+    await db.begin(async tx=>{
+      const reports=[];
+      const once=()=>monitor7(tx,watch,['--once'],r=>reports.push(r));
+      await assert.rejects(once(),/WORKER_LOCK_LOST/);
+      await tx`select pg_advisory_xact_lock(39203::bigint)`;
+      await once();
+      assert.equal(reports.length,1);
+      assert.equal(reports[0].remaining,600);
+    });
     const report=await scan(db,watch,true);
     assert.deepEqual(report.items.map(i=>i.health),['verified','verified']);
     assert.deepEqual([report.gross,report.refunded,report.remaining],[400,200,600]);

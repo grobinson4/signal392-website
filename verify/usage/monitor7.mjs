@@ -4,7 +4,7 @@ import {setTimeout as sleep} from 'node:timers/promises';
 import {scan,webhook} from './watch.mjs';
 import {publish,folder} from './audit.mjs';
 
-export async function monitor7(db,provider,args){
+export async function monitor7(db,provider,args,save=publish){
   const authorize=args.includes('--authorize-sandbox-recovery');
   let listener,stopped=false,waiter,woken=false;
   const wake=()=>{woken=true;waiter?.abort();};
@@ -21,8 +21,12 @@ export async function monitor7(db,provider,args){
     console.log('Sandbox audit',join(folder,'audit.html'));
     while(!stopped){
       woken=false;
+      // A reconnect drops the session lock. Stop instead of silently racing the launcher.
+      const [lock]=await db`select 1 from pg_locks where locktype='advisory' and pid=pg_backend_pid()
+        and granted and classid=0 and objid=39203 and objsubid=1`;
+      if(!lock)throw Error('WORKER_LOCK_LOST');
       const report=await scan(db,provider,authorize);
-      await publish(report);
+      await save(report);
       console.log(report.checkedAt,report.items.map(i=>i.kind+' '+i.health).join(', '));
       if(stopped||args.includes('--once'))break;
       await sleep(2000);
