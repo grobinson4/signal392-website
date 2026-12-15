@@ -135,6 +135,10 @@ export function agents(db) {
           receipts: issued.map(({receipt_id: id, payload, signature}) => ({id, payload, signature})),
         };
       }),
+    directIdentity: (token, write=false) => access(db,token,write,(_,a,g)=>{
+      if(a.route!=='direct') reject('BILLING_UNAVAILABLE');
+      return {account:a.id,agent:g.id,customer:a.customer};
+    }),
     price: (token) => access(db, token, false, (_, a) => quote(a.route)),
     read: (token, operation) =>
       access(db, token, false, async (tx, a, g) => {
