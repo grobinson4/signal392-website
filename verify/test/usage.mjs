@@ -668,6 +668,109 @@ test('pilot billing in isolated PostgreSQL', { skip: !port }, async (t) => {
       try { await nativeForm(fresh); } finally { await fresh.close(); }
     }
   });
+  await migration('direct-up');
+  await t.test('M5 sandbox HTTP 402, mandate, verified payment, replay and no meter',async t=>{
+    const {directPilot,stripePilot}=await import('../usage/direct-pilot.mjs');
+    const {merchant,client,directHandler,listen,offer}=await import('../usage/direct.mjs');
+    const intents=new Map(),trace=[];
+    let grants=0,charges=0;
+    const fake={
+      wallet:async()=>{grants++;return 'spt_fixture';},
+      charge:async(spt,binding)=>{
+        const id='pi_fixture'+(++charges);
+        intents.set(id,{id,amount:200,amount_received:200,currency:'usd',livemode:false,status:'succeeded',
+          metadata:{verify_binding:binding,pilot:'verify_m5'}});
+        return id;
+      },
+      retrieve:async id=>intents.get(id),
+    };
+    const result=await directPilot(db,fake,(...args)=>trace.push(args));
+    assert.equal(result.signature,'verified');
+    assert.deepEqual(trace.map(x=>x[2]),[200,402,200,200]);
+    assert.equal(result.metered,0);
+    const replay=await directPilot(db,fake,()=>{});
+    assert.equal(replay.payment,result.payment);
+    assert.equal(replay.replayed,true);
+    assert.equal(replay.signature,'verified');
+    assert.deepEqual([grants,charges],[1,1]);
+    assert.ok(!JSON.stringify({trace,result}).includes('spt_'));
+    t.diagnostic(JSON.stringify({trace,payment:result.payment,charges,metered:result.metered}));
+    await assert.rejects(stripePilot('sk_live_dummy'),/SANDBOX_KEY_REQUIRED/);
+    await assert.rejects(stripePilot('sk_test_dummy',async()=>Response.json({id:'acct_other'})),/WRONG_SANDBOX/);
+    const paths=[];
+    const adapter=await stripePilot('sk_test_dummy',async(url,options)=>{
+      const p=new URL(url);
+      assert.equal(p.origin,'https://api.stripe.com');
+      assert.equal(options.redirect,'error');
+      paths.push(p.pathname);
+      const body=options.body;
+      if(p.pathname==='/v1/account')return Response.json({id:merchant});
+      if(p.pathname==='/v1/test_helpers/shared_payment/granted_tokens'){
+        assert.equal(body.get('usage_limits[max_amount]'),'200');
+        assert.equal(body.get('usage_limits[currency]'),'usd');
+        assert.equal(body.get('payment_method'),'pm_card_visa');
+        return Response.json({id:'spt_fixture'});
+      }
+      if(p.pathname==='/v1/payment_intents'){
+        assert.equal(body.get('confirm'),'true');
+        assert.equal(body.get('amount'),'200');
+        assert.equal(body.get('payment_method_data[shared_payment_granted_token]'),'spt_fixture');
+        assert.equal(options.headers['Idempotency-Key'],'verify_m5_'+body.get('metadata[verify_binding]'));
+        return Response.json({id:'pi_adapter'});
+      }
+      assert.equal(p.pathname,'/v1/payment_intents/pi_adapter');
+      return Response.json({livemode:true});
+    });
+    const grant=await adapter.wallet({expires:Date.now()+300000});
+    await assert.rejects(adapter.retrieve(await adapter.charge(grant,'a'.repeat(64))),/LIVE_RESPONSE/);
+    assert.equal(paths.length,4);
+    const a=await setup('direct');
+    const [{customer}]=await db`select customer from verify_usage.accounts where id=${a.account}`;
+    const m={authorized:true,merchant,service:offer.service,customer,account:a.account,agent:a.agent,
+      currency:'USD',call:200,daily:1000,pilot:1000,expires:Date.now()+60000};
+    const handle=directHandler(db,privateKey,fake,m);
+    const post=(r,h,s)=>handle('POST','/v1/receipts',a.token,r,h,s);
+    const endpoint=await listen(handle);
+    try{
+      const buyer=mandate=>client(endpoint.origin,a.token,mandate,fake.wallet);
+      for(const bad of [null,{...m,authorized:false},{...m,merchant:'other'},{...m,call:199},{...m,expires:0}]){
+        await assert.rejects(buyer(bad).purchase(request()),/APPROVAL_REQUIRED/);
+      }
+      const other=await newAgent(a.account);
+      await assert.rejects(handle('POST','/v1/receipts',other.token,request()),/APPROVAL_REQUIRED/);
+      assert.deepEqual([grants,charges],[1,1]);
+      const first=request(), challenge=(await post(first)).body.challenge;
+      await assert.rejects(post({...first,result:'BLOCK'},challenge,'spt_fixture'),/CONFLICT/);
+      await assert.rejects(post(first,'bad','spt_fixture'),/APPROVAL_REQUIRED/);
+      const results=await Promise.all(Array.from({length:8},()=>post(first,challenge,'spt_fixture')));
+      assert.equal(charges,2);
+      assert.ok(results.some(x=>x.body.state==='issued'));
+      await assert.rejects(client(endpoint.origin,other.token,m,fake.wallet).status(first.operation),/NOT_FOUND/);
+      for(let n=0;n<4;n++)assert.equal((await buyer(m).purchase(request())).state,'issued');
+      await assert.rejects(buyer(m).purchase(request()),/DAY_LIMIT/);
+      assert.deepEqual([charges,grants],[6,5]);
+      assert.equal((await db`select * from verify_usage.meter_outbox where account=${a.account}`).length,0);
+    } finally {await endpoint.close();}
+    for(const failure of ['timeout','amount','live','binding','duplicate']){
+      const b=await setup('direct');
+      const [owner]=await db`select customer from verify_usage.accounts where id=${b.account}`;
+      const mandate={...m,agent:b.agent,account:b.account,customer:owner.customer};
+      let calls=0,hash;
+      const h=directHandler(db,privateKey,{
+        charge:async(_,binding)=>{calls++;hash=binding;if(failure==='timeout')throw Error('timeout');return 'pi_fixture1';},
+        retrieve:async id=>({...intents.get(id),amount:failure==='amount'?100:200,livemode:failure==='live',
+          metadata:{pilot:'verify_m5',verify_binding:failure==='binding'?'wrong':hash}}),
+      },mandate);
+      const r=request(),submit=proof=>h('POST','/v1/receipts',b.token,r,proof,proof?'spt_fixture':null);
+      const challenge=(await submit()).body.challenge;
+      for(let n=0;n<2;n++)assert.equal((await submit(challenge)).status,202);
+      assert.equal(calls,1);
+      assert.equal((await api.read(b.token,r.operation)).state,'pending');
+      await work(b.account,r.operation,'failed',(await db`select provider_ref from verify_usage.operations
+        where account=${b.account} and operation=${r.operation}`)[0].provider_ref); // simulated definitive resolution for fixture teardown
+    }
+  });
+  await migration('direct-down');
   await migration('recovery-down');
   await migration('meter-down');
   await migration('down');

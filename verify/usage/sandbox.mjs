@@ -7,7 +7,7 @@ import { setTimeout as sleep } from 'node:timers/promises';
 import { pathToFileURL } from 'node:url';
 
 const mode=process.argv[2]??'m3';
-const name = mode==='m3'?'signal392-verify-m3-local':'signal392-verify-m4-local';
+const name = mode==='m5'?'signal392-verify-m5-local':mode==='m3'?'signal392-verify-m3-local':'signal392-verify-m4-local';
 const label = 'signal392.verify.m3';
 const docker = (...args) => execFileSync('docker', args, {
   encoding: 'utf8', stdio: ['ignore', 'pipe', 'pipe'],
@@ -88,7 +88,8 @@ export async function lockWorker(db){
 }
 
 async function run() {
-  if(!['m3','m4','dashboard','monitor','check'].includes(mode))throw Error('INVALID_MODE');
+  if(!['m3','m4','m5','dashboard','monitor','check'].includes(mode))throw Error('INVALID_MODE');
+  if(mode==='m5'&&process.argv[3]!=='--authorize-sandbox-usd2')throw Error('OWNER_AUTHORIZATION_REQUIRED');
   if (!process.stdin.isTTY) throw Error('INTERACTIVE_TERMINAL_REQUIRED');
   const { acceptance } = await import('./acceptance.mjs');
   const { stripeTest } = await import('./meter.mjs');
@@ -106,6 +107,15 @@ async function run() {
     for (const [table, file] of [['operations','up.sql'],['meter_outbox','meter-up.sql']]) {
       const [state] = await db`select to_regclass(${'verify_usage.' + table}) as relation`;
       if (!state.relation) await db.unsafe(readFileSync(new URL(file,import.meta.url),'utf8')).simple();
+    }
+    if(mode==='m5'){
+      const [schema]=await db`select to_regclass('verify_usage.direct_demo') as relation`;
+      if(!schema.relation)await db.unsafe(readFileSync(new URL('direct-up.sql',import.meta.url),'utf8')).simple();
+      const {directPilot,stripePilot}=await import('./direct-pilot.mjs');
+      console.log('Signal392 Verify sandbox only. One USD 2 receipt. Enter hidden sandbox test key.');
+      const provider=await stripePilot(await readKey());
+      console.log('M5 sandbox evidence',await directPilot(db,provider));
+      return;
     }
     if(mode!=='m3'){
       const [schema]=await db`select to_regclass('verify_usage.billing_events') as relation`;
