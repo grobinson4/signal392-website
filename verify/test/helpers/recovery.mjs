@@ -1,3 +1,4 @@
+import {scan,lowerCap} from '../../usage/watch.mjs';
 import assert from 'node:assert/strict';
 import {merchant,offer,directHandler} from '../../usage/direct.mjs';
 import {recover} from '../../usage/rescue.mjs';
@@ -139,5 +140,47 @@ export async function recoveryTests({db,t,admin,api,setup,request,privateKey}){
     assert.equal(item.body.receipt,undefined);
     assert.deepEqual(item.body.notifications.map(n=>n.kind),['refund_requested','refunded']);
     assert.equal((await x.post()).body.state,'refunded');
+  });
+  await t.test('M7 terminal audit, dispute, provider lag and lower-only cap',async()=>{
+    const watch={...provider,pilot:'verify_m6',retrieve:async id=>{
+      const p=await provider.retrieve(id);
+      return {...p,metadata:{...p.metadata,pilot:'verify_m6'}};
+    }};
+    const before=[grants,refundCalls,payments.length];
+    const report=await scan(db,watch,true);
+    assert.deepEqual(report.items.map(i=>i.health),['verified','verified']);
+    assert.deepEqual([report.gross,report.refunded,report.remaining],[400,200,600]);
+    payments[0].latest_charge.disputed=true;
+    assert.equal((await scan(db,watch)).items[0].health,'review');
+    payments[0].latest_charge.disputed=false;
+    hide=true;
+    assert.equal((await scan(db,watch)).items[0].health,'waiting');
+    hide=false;
+    assert.equal(await lowerCap(db,400),400);
+    assert.equal((await scan(db,watch)).remaining,0);
+    await assert.rejects(lowerCap(db,1000),/INCREASE_DENIED/);
+    assert.deepEqual([grants,refundCalls,payments.length],before);
+  });
+  await t.test('M7 monitor is passive until authorized, recovers once after timeout',async()=>{
+    const x=await scenario();
+    await x.post(x.challenge,await provider.wallet());
+    const p=payments.at(-1);
+    p.metadata.pilot='verify_m6';
+    const watch={...provider,pilot:'verify_m6'};
+    const [original]=await db`select * from verify_usage.m6_demo`;
+    try{
+      await db`update verify_usage.m6_demo set account=${x.a.account},agent=${x.a.agent},refund=${x.r.operation}`;
+      const before=refundCalls;
+      assert.equal((await scan(db,watch)).held,200);
+      assert.equal(refundCalls,before);
+      loseRefund=true;
+      assert.equal((await scan(db,watch,true)).items[0].health,'review');
+      loseRefund=false;
+      assert.equal((await scan(db,watch,true)).items[0].health,'verified');
+      assert.equal((await scan(db,watch,true)).refunded,200);
+      assert.equal(refundCalls,before+1);
+    }finally{
+      await db`update verify_usage.m6_demo set account=${original.account},agent=${original.agent},refund=${original.refund}`;
+    }
   });
 }

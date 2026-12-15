@@ -8,7 +8,7 @@ import { pathToFileURL } from 'node:url';
 
 const mode=process.argv[2]??'m3';
 const resume=mode==='m6'&&process.argv[4]==='--resume';
-const name = mode==='m6'?'signal392-verify-m6-local':mode==='m5'?'signal392-verify-m5-local':mode==='m3'?'signal392-verify-m3-local':'signal392-verify-m4-local';
+const name = ['m6','m7'].includes(mode)?'signal392-verify-m6-local':mode==='m5'?'signal392-verify-m5-local':mode==='m3'?'signal392-verify-m3-local':'signal392-verify-m4-local';
 const label = 'signal392.verify.m3';
 const docker = (...args) => execFileSync('docker', args, {
   encoding: 'utf8', stdio: ['ignore', 'pipe', 'pipe'],
@@ -44,7 +44,7 @@ async function localDb() {
     throw Error('LOCAL_DOCKER_REQUIRED');
   const existing = docker('ps','-a','--filter','name=^/' + name + '$','--format','{{.ID}}');
   if (!existing && mode==='dashboard') throw Error('M4_DATABASE_NOT_FOUND');
-  if (!existing && resume) throw Error('M6_DATABASE_NOT_FOUND');
+  if (!existing && (resume||mode==='m7')) throw Error('M6_DATABASE_NOT_FOUND');
   if (!existing) {
     console.log('Starting isolated PostgreSQL 16 on loopback.');
     docker('run','-d','--name',name,'--label',label + '=1','-p','127.0.0.1::5432',
@@ -90,7 +90,7 @@ export async function lockWorker(db){
 }
 
 async function run() {
-  if(!['m3','m4','m5','m6','dashboard','monitor','check'].includes(mode))throw Error('INVALID_MODE');
+  if(!['m3','m4','m5','m6','m7','dashboard','monitor','check'].includes(mode))throw Error('INVALID_MODE');
   if(mode==='m6'&&process.argv[3]!=='--authorize-sandbox-recovery')throw Error('OWNER_AUTHORIZATION_REQUIRED');
   if(mode==='m5'&&process.argv[3]!=='--authorize-sandbox-usd2')throw Error('OWNER_AUTHORIZATION_REQUIRED');
   if (!process.stdin.isTTY) throw Error('INTERACTIVE_TERMINAL_REQUIRED');
@@ -107,6 +107,21 @@ async function run() {
       return;
     }
     await lockWorker(db);
+    if(mode==='m7'){
+      const args=process.argv.slice(3);
+      if(args[0]==='--lower-cap'&&args.length===2&&/^\d{1,4}$/.test(args[1])){
+        const {lowerCap}=await import('./watch.mjs');
+        console.log('Sandbox gross cap in cents',await lowerCap(db,Number(args[1])));
+        return;
+      }
+      if(args.some(a=>!['--once','--webhook','--authorize-sandbox-recovery'].includes(a)))throw Error('INVALID_MODE');
+      const {stripePilot}=await import('./direct-pilot.mjs');
+      const {monitor7}=await import('./monitor7.mjs');
+      console.log(args.includes('--authorize-sandbox-recovery')?'M6 recovery enabled.':'Read-only Stripe audit.');
+      console.log('Enter hidden sandbox test key.');
+      await monitor7(db,await stripePilot(await readKey(),fetch,'verify_m6'),args);
+      return;
+    }
     if(resume){
       const [schema]=await db`select to_regclass('verify_usage.m6_demo') as demo,
         to_regclass('verify_usage.direct_attempts') as attempts`;
