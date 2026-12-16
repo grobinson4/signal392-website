@@ -8,22 +8,24 @@ const sql = postgres(Deno.env.get('SUPABASE_DB_URL')!, {
 });
 const price = 'price_1Um78kPGi2RlHkFGs74diW0W',
   product = 'prod_VniZgUICPHmA1c';
-const origin = 'https://grobinson4.github.io';
+const allowedOrigins = new Set(['https://signal392.com', 'https://grobinson4.github.io']);
 const enc = new TextEncoder();
 const hex = (b: ArrayBuffer) =>
   Array.from(new Uint8Array(b), (n) => n.toString(16).padStart(2, '0')).join('');
-const send = (status: number, value: unknown = {}) =>
+const respond = (status: number, value: unknown = {}, origin: string | null = null) =>
   Response.json(value, {
     status,
     headers: {
       'cache-control': 'no-store',
-      'access-control-allow-origin': origin,
+      vary: 'Origin',
+      ...(origin && allowedOrigins.has(origin) ? { 'access-control-allow-origin': origin } : {}),
       'access-control-allow-methods': 'POST, OPTIONS',
       'access-control-allow-headers': 'authorization,content-type',
       'x-content-type-options': 'nosniff',
     },
   });
 async function webhook(raw: string, signature: string) {
+  const send = respond;
   const pieces = signature.split(','),
     ts = Number(pieces.find((p) => p.startsWith('t='))?.slice(2));
   if (!Number.isSafeInteger(ts) || Math.abs(Date.now() / 1000 - ts) > 300) return send(400);
@@ -146,6 +148,8 @@ async function webhook(raw: string, signature: string) {
   return send(200, { received: true });
 }
 Deno.serve(async (req) => {
+  const origin = req.headers.get('origin');
+  const send = (status: number, value: unknown = {}) => respond(status, value, origin);
   try {
     const path = new URL(req.url).pathname;
     if (req.method === 'GET' && path.endsWith('/health')) {
@@ -167,7 +171,7 @@ Deno.serve(async (req) => {
     if (Number(req.headers.get('content-length') || 0) > (hook ? 1048576 : 600)) return send(413);
     if (hook) return await webhook(await req.text(), req.headers.get('stripe-signature') || '');
     if (!path.endsWith('/v1/entitlement')) return send(404);
-    if (req.headers.has('origin') && req.headers.get('origin') !== origin) return send(403);
+    if (origin !== null && !allowedOrigins.has(origin)) return send(403);
     const key = /^Bearer (svl_[a-f0-9]{64})$/.exec(req.headers.get('authorization') || '')?.[1];
     if (!key) return send(401);
     const input = await req.json();

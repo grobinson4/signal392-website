@@ -4,7 +4,7 @@ A local MCP server with read-only source connectors and CLI for snapshot parity 
 
 ## New in 0.4
 
-Open [the portable dashboard](dashboard/offline.html) in a browser and import the JSONL file printed by the demo below. The [release and billing guide](MARKETPLACE.md) covers signature verification, subscriptions, the hosted service and CI deployment gates. The [hosted dashboard](https://grobinson4.github.io/signal392-website/verify/dashboard/) offers a live $29 USD monthly subscription. Local CSV comparison is free.
+Open [the portable dashboard](dashboard/offline.html) in a browser and import the JSONL file printed by the demo below. The [release and billing guide](MARKETPLACE.md) covers signature verification, subscriptions, the hosted service and CI deployment gates. The [hosted dashboard](https://signal392.com/verify/dashboard/) offers a live $29 USD monthly subscription. Local CSV comparison is free.
 
 ## Use Pro in Claude Code
 

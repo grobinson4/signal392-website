@@ -2,7 +2,7 @@
 
 ## Live subscriptions in 0.4.3
 
-Use the [Verify dashboard](https://grobinson4.github.io/signal392-website/verify/dashboard/) to generate a license before checkout. Save it in a password manager. A SHA-256 hash connects the payment to the license. Never share the checkout URL or publish a raw Stripe link. A direct payment without this binding requires manual support.
+Use the [Verify dashboard](https://signal392.com/verify/dashboard/) to generate a license before checkout. Save it in a password manager. A SHA-256 hash connects the payment to the license. Never share the checkout URL or publish a raw Stripe link. A direct payment without this binding requires manual support.
 
 Verify Pro costs $29 USD per month and renews automatically. Use Manage billing and cancellation to update payment details, access invoices or cancel at period end. Contact gary@signal392.com for assistance. The offline viewer has no billing controls.
 
