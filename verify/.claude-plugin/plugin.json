@@ -1,0 +1,13 @@
+{
+  "name": "signal392-verify-sandbox",
+  "version": "0.1.0",
+  "description": "Read-only Signal392 Verify sandbox payment audit. Requires the local M7 monitor.",
+  "mcpServers": {
+    "verify-sandbox": {
+      "command": "node",
+      "args": [
+        "${CLAUDE_PLUGIN_ROOT}/usage/audit-mcp.mjs"
+      ]
+    }
+  }
+}
